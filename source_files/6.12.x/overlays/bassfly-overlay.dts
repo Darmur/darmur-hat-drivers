@@ -1,0 +1,112 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Definitions for BassFly-uHAT: two TFA9879 amplifiers, two optional INMP441 microphones
+/dts-v1/;
+/plugin/;
+
+/ {
+	compatible = "brcm,bcm2835";
+
+	fragment@0 {
+		target = <&i2s_clk_producer>;
+		__overlay__ {
+			status = "okay";
+		};
+	};
+
+	fragment@1 {
+		target-path = "/";
+		__dormant__ {
+			bassfly_mic: bassfly-mic {
+				compatible = "tdk,inmp441";
+				#sound-dai-cells = <0>;
+			};
+		};
+	};
+
+	/* keep before the playback link */
+	fragment@2 {
+		target = <&sound>;
+		__dormant__ {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			simple-audio-card,dai-link@1 {
+				reg = <1>;
+				format = "i2s";
+				bitclock-master = <&bassfly_cpu1>;
+				frame-master = <&bassfly_cpu1>;
+
+				bassfly_cpu1: cpu {
+					sound-dai = <&i2s_clk_producer>;
+					dai-tdm-slot-num = <2>;
+					dai-tdm-slot-width = <32>;
+				};
+
+				codec {
+					sound-dai = <&bassfly_mic>;
+				};
+			};
+		};
+	};
+
+	fragment@3 {
+		target = <&i2c1>;
+		__overlay__ {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "okay";
+
+			bassfly_amp: tfa9879@6c {
+				compatible = "nxp,tfa9879";
+				/* left, right */
+				reg = <0x6c>, <0x6d>;
+				/* 0: left, 1: right, 2: mono */
+				nxp,mono-select = <0>, <1>;
+				#sound-dai-cells = <0>;
+			};
+		};
+	};
+
+	fragment@4 {
+		target = <&sound>;
+		__overlay__ {
+			compatible = "simple-audio-card";
+			simple-audio-card,name = "BassFly";
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "okay";
+
+			simple-audio-card,dai-link@0 {
+				reg = <0>;
+				format = "i2s";
+				bitclock-master = <&bassfly_cpu0>;
+				frame-master = <&bassfly_cpu0>;
+
+				bassfly_cpu0: cpu {
+					sound-dai = <&i2s_clk_producer>;
+					dai-tdm-slot-num = <2>;
+					dai-tdm-slot-width = <32>;
+				};
+
+				codec {
+					sound-dai = <&bassfly_amp>;
+				};
+			};
+		};
+	};
+
+	/* mono wins over swap */
+	fragment@5 {
+		target = <&bassfly_amp>;
+		__dormant__ {
+			nxp,mono-select = <2>, <2>;
+		};
+	};
+
+	__overrides__ {
+		mono = <0>,"+5";
+		swap = <&bassfly_amp>,"nxp,mono-select:0=1",
+		       <&bassfly_amp>,"nxp,mono-select:4=0";
+		mic = <0>,"+1+2";
+	};
+};

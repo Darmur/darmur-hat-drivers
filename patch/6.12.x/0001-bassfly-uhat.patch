@@ -1,0 +1,1208 @@
+diff --git a/arch/arm/boot/dts/overlays/Makefile b/arch/arm/boot/dts/overlays/Makefile
+index e32dd9d..c059096 100644
+--- a/arch/arm/boot/dts/overlays/Makefile
++++ b/arch/arm/boot/dts/overlays/Makefile
+@@ -35,6 +35,7 @@ dtbo-$(CONFIG_ARCH_BCM2835) += \
+ 	audremap.dtbo \
+ 	audremap-pi5.dtbo \
+ 	balena-fin.dtbo \
++	bassfly.dtbo \
+ 	bcm2712d0.dtbo \
+ 	camera-mux-2port.dtbo \
+ 	camera-mux-4port.dtbo \
+diff --git a/arch/arm/boot/dts/overlays/bassfly-overlay.dts b/arch/arm/boot/dts/overlays/bassfly-overlay.dts
+new file mode 100644
+index 0000000..a4cd318
+--- /dev/null
++++ b/arch/arm/boot/dts/overlays/bassfly-overlay.dts
+@@ -0,0 +1,112 @@
++// SPDX-License-Identifier: GPL-2.0-only
++// Definitions for BassFly-uHAT: two TFA9879 amplifiers, two optional INMP441 microphones
++/dts-v1/;
++/plugin/;
++
++/ {
++	compatible = "brcm,bcm2835";
++
++	fragment@0 {
++		target = <&i2s_clk_producer>;
++		__overlay__ {
++			status = "okay";
++		};
++	};
++
++	fragment@1 {
++		target-path = "/";
++		__dormant__ {
++			bassfly_mic: bassfly-mic {
++				compatible = "tdk,inmp441";
++				#sound-dai-cells = <0>;
++			};
++		};
++	};
++
++	/* keep before the playback link */
++	fragment@2 {
++		target = <&sound>;
++		__dormant__ {
++			#address-cells = <1>;
++			#size-cells = <0>;
++
++			simple-audio-card,dai-link@1 {
++				reg = <1>;
++				format = "i2s";
++				bitclock-master = <&bassfly_cpu1>;
++				frame-master = <&bassfly_cpu1>;
++
++				bassfly_cpu1: cpu {
++					sound-dai = <&i2s_clk_producer>;
++					dai-tdm-slot-num = <2>;
++					dai-tdm-slot-width = <32>;
++				};
++
++				codec {
++					sound-dai = <&bassfly_mic>;
++				};
++			};
++		};
++	};
++
++	fragment@3 {
++		target = <&i2c1>;
++		__overlay__ {
++			#address-cells = <1>;
++			#size-cells = <0>;
++			status = "okay";
++
++			bassfly_amp: tfa9879@6c {
++				compatible = "nxp,tfa9879";
++				/* left, right */
++				reg = <0x6c>, <0x6d>;
++				/* 0: left, 1: right, 2: mono */
++				nxp,mono-select = <0>, <1>;
++				#sound-dai-cells = <0>;
++			};
++		};
++	};
++
++	fragment@4 {
++		target = <&sound>;
++		__overlay__ {
++			compatible = "simple-audio-card";
++			simple-audio-card,name = "BassFly";
++			#address-cells = <1>;
++			#size-cells = <0>;
++			status = "okay";
++
++			simple-audio-card,dai-link@0 {
++				reg = <0>;
++				format = "i2s";
++				bitclock-master = <&bassfly_cpu0>;
++				frame-master = <&bassfly_cpu0>;
++
++				bassfly_cpu0: cpu {
++					sound-dai = <&i2s_clk_producer>;
++					dai-tdm-slot-num = <2>;
++					dai-tdm-slot-width = <32>;
++				};
++
++				codec {
++					sound-dai = <&bassfly_amp>;
++				};
++			};
++		};
++	};
++
++	/* mono wins over swap */
++	fragment@5 {
++		target = <&bassfly_amp>;
++		__dormant__ {
++			nxp,mono-select = <2>, <2>;
++		};
++	};
++
++	__overrides__ {
++		mono = <0>,"+5";
++		swap = <&bassfly_amp>,"nxp,mono-select:0=1",
++		       <&bassfly_amp>,"nxp,mono-select:4=0";
++		mic = <0>,"+1+2";
++	};
++};
+diff --git a/arch/arm/configs/bcm2709_defconfig b/arch/arm/configs/bcm2709_defconfig
+index 614e300..d026ec3 100644
+--- a/arch/arm/configs/bcm2709_defconfig
++++ b/arch/arm/configs/bcm2709_defconfig
+@@ -1096,10 +1096,12 @@ CONFIG_SND_SOC_ADAU7002=m
+ CONFIG_SND_SOC_AK4554=m
+ CONFIG_SND_SOC_CS4265=m
+ CONFIG_SND_SOC_ICS43432=m
++CONFIG_SND_SOC_INMP441=m
+ CONFIG_SND_SOC_MA120X0P=m
+ CONFIG_SND_SOC_MAX98357A=m
+ CONFIG_SND_SOC_SPDIF=m
+ CONFIG_SND_SOC_TLV320AIC23_I2C=m
++CONFIG_SND_SOC_TFA9879=m
+ CONFIG_SND_SOC_WM8804_I2C=m
+ CONFIG_SND_SOC_WM8904=m
+ CONFIG_SND_SOC_WM8960=m
+diff --git a/arch/arm/configs/bcm2711_defconfig b/arch/arm/configs/bcm2711_defconfig
+index c5515d5..a3d526d 100644
+--- a/arch/arm/configs/bcm2711_defconfig
++++ b/arch/arm/configs/bcm2711_defconfig
+@@ -1136,10 +1136,12 @@ CONFIG_SND_SOC_ADAU7002=m
+ CONFIG_SND_SOC_AK4554=m
+ CONFIG_SND_SOC_CS4265=m
+ CONFIG_SND_SOC_ICS43432=m
++CONFIG_SND_SOC_INMP441=m
+ CONFIG_SND_SOC_MA120X0P=m
+ CONFIG_SND_SOC_MAX98357A=m
+ CONFIG_SND_SOC_SPDIF=m
+ CONFIG_SND_SOC_TLV320AIC23_I2C=m
++CONFIG_SND_SOC_TFA9879=m
+ CONFIG_SND_SOC_WM8804_I2C=m
+ CONFIG_SND_SOC_WM8904=m
+ CONFIG_SND_SOC_WM8960=m
+diff --git a/arch/arm/configs/bcmrpi_defconfig b/arch/arm/configs/bcmrpi_defconfig
+index f11a6bc..a835380 100644
+--- a/arch/arm/configs/bcmrpi_defconfig
++++ b/arch/arm/configs/bcmrpi_defconfig
+@@ -1088,10 +1088,12 @@ CONFIG_SND_SOC_ADAU7002=m
+ CONFIG_SND_SOC_AK4554=m
+ CONFIG_SND_SOC_CS4265=m
+ CONFIG_SND_SOC_ICS43432=m
++CONFIG_SND_SOC_INMP441=m
+ CONFIG_SND_SOC_MA120X0P=m
+ CONFIG_SND_SOC_MAX98357A=m
+ CONFIG_SND_SOC_SPDIF=m
+ CONFIG_SND_SOC_TLV320AIC23_I2C=m
++CONFIG_SND_SOC_TFA9879=m
+ CONFIG_SND_SOC_WM8804_I2C=m
+ CONFIG_SND_SOC_WM8904=m
+ CONFIG_SND_SOC_WM8960=m
+diff --git a/arch/arm64/configs/bcm2711_defconfig b/arch/arm64/configs/bcm2711_defconfig
+index ddbc08e..96f4936 100644
+--- a/arch/arm64/configs/bcm2711_defconfig
++++ b/arch/arm64/configs/bcm2711_defconfig
+@@ -1199,10 +1199,12 @@ CONFIG_SND_SOC_ADAU7002=m
+ CONFIG_SND_SOC_AK4554=m
+ CONFIG_SND_SOC_CS4265=m
+ CONFIG_SND_SOC_ICS43432=m
++CONFIG_SND_SOC_INMP441=m
+ CONFIG_SND_SOC_MA120X0P=m
+ CONFIG_SND_SOC_MAX98357A=m
+ CONFIG_SND_SOC_PCM3168A_I2C=m
+ CONFIG_SND_SOC_TLV320AIC23_I2C=m
++CONFIG_SND_SOC_TFA9879=m
+ CONFIG_SND_SOC_WM8804_I2C=m
+ CONFIG_SND_SOC_WM8904=m
+ CONFIG_SND_SOC_WM8960=m
+diff --git a/sound/soc/codecs/Kconfig b/sound/soc/codecs/Kconfig
+index 657a4fd..c8e6407 100644
+--- a/sound/soc/codecs/Kconfig
++++ b/sound/soc/codecs/Kconfig
+@@ -1214,6 +1214,9 @@ config SND_SOC_IDT821034
+ 	  To compile this driver as a module, choose M here: the module
+ 	  will be called snd-soc-idt821034.
+ 
++config SND_SOC_INMP441
++	tristate "INMP441 I2S microphone"
++
+ config SND_SOC_INNO_RK3036
+ 	tristate "Inno codec driver for RK3036 SoC"
+ 	depends on ARCH_ROCKCHIP || COMPILE_TEST
+diff --git a/sound/soc/codecs/Makefile b/sound/soc/codecs/Makefile
+index c3efb2b..ade090a 100644
+--- a/sound/soc/codecs/Makefile
++++ b/sound/soc/codecs/Makefile
+@@ -135,6 +135,7 @@ snd-soc-hdac-hdmi-y := hdac_hdmi.o
+ snd-soc-hdac-hda-y := hdac_hda.o
+ snd-soc-hda-codec-y := hda.o hda-dai.o
+ snd-soc-ics43432-y := ics43432.o
++snd-soc-inmp441-y := inmp441.o
+ snd-soc-idt821034-y := idt821034.o
+ snd-soc-inno-rk3036-y := inno_rk3036.o
+ snd-soc-isabelle-y := isabelle.o
+@@ -543,6 +544,7 @@ obj-$(CONFIG_SND_SOC_HDAC_HDMI) += snd-soc-hdac-hdmi.o
+ obj-$(CONFIG_SND_SOC_HDAC_HDA) += snd-soc-hdac-hda.o
+ obj-$(CONFIG_SND_SOC_HDA) += snd-soc-hda-codec.o
+ obj-$(CONFIG_SND_SOC_ICS43432)	+= snd-soc-ics43432.o
++obj-$(CONFIG_SND_SOC_INMP441)	+= snd-soc-inmp441.o
+ obj-$(CONFIG_SND_SOC_IDT821034)	+= snd-soc-idt821034.o
+ obj-$(CONFIG_SND_SOC_INNO_RK3036)	+= snd-soc-inno-rk3036.o
+ obj-$(CONFIG_SND_SOC_ISABELLE)	+= snd-soc-isabelle.o
+diff --git a/sound/soc/codecs/inmp441.c b/sound/soc/codecs/inmp441.c
+new file mode 100644
+index 0000000..f0e8673
+--- /dev/null
++++ b/sound/soc/codecs/inmp441.c
+@@ -0,0 +1,70 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * I2S MEMS microphone driver for InvenSense INMP441
++ *
++ * - Non configurable.
++ * - I2S interface, 64 BCLs per frame, 32 bits per channel, 24 bit data
++ *
++ * Based on ics43432.c, Copyright (c) 2015 Axis Communications AB
++ */
++
++#include <linux/module.h>
++#include <linux/platform_device.h>
++#include <sound/pcm.h>
++#include <sound/soc.h>
++
++#define INMP441_RATES (SNDRV_PCM_RATE_44100 | SNDRV_PCM_RATE_48000 | \
++		       SNDRV_PCM_RATE_88200 | SNDRV_PCM_RATE_96000)
++
++/* 24 bit only: same width as the playback */
++static const struct snd_soc_dai_driver inmp441_dai = {
++	.name = "inmp441-hifi",
++	.capture = {
++		.stream_name = "Capture",
++		.channels_min = 1,
++		.channels_max = 2,
++		.rates = INMP441_RATES,
++		.formats = SNDRV_PCM_FMTBIT_S24_LE,
++	},
++};
++
++static const struct snd_soc_component_driver inmp441_component_driver = {
++	.idle_bias_on		= 1,
++	.use_pmdown_time	= 1,
++	.endianness		= 1,
++};
++
++static int inmp441_probe(struct platform_device *pdev)
++{
++	struct snd_soc_dai_driver *dai;
++
++	dai = devm_kmemdup(&pdev->dev, &inmp441_dai, sizeof(*dai), GFP_KERNEL);
++	if (!dai)
++		return -ENOMEM;
++
++	if (device_property_read_bool(&pdev->dev, "tdk,no-88200"))
++		dai->capture.rates &= ~SNDRV_PCM_RATE_88200;
++
++	return devm_snd_soc_register_component(&pdev->dev,
++					       &inmp441_component_driver,
++					       dai, 1);
++}
++
++static const struct of_device_id inmp441_ids[] = {
++	{ .compatible = "tdk,inmp441", },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, inmp441_ids);
++
++static struct platform_driver inmp441_driver = {
++	.driver = {
++		.name = "inmp441",
++		.of_match_table = inmp441_ids,
++	},
++	.probe = inmp441_probe,
++};
++
++module_platform_driver(inmp441_driver);
++
++MODULE_DESCRIPTION("ASoC INMP441 driver");
++MODULE_LICENSE("GPL");
+diff --git a/sound/soc/codecs/tfa9879-eq.h b/sound/soc/codecs/tfa9879-eq.h
+new file mode 100644
+index 0000000..3ce1f51
+--- /dev/null
++++ b/sound/soc/codecs/tfa9879-eq.h
+@@ -0,0 +1,148 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/* Bands: 125, 400, 1250, 4000, 12500 Hz, Q = 0.82 */
++
++#define TFA9879_EQ_BANDS	5
++#define TFA9879_EQ_GAIN_MAX	12
++#define TFA9879_EQ_STEPS	25
++
++static const u16 tfa9879_eq_word1[][TFA9879_EQ_BANDS] = {
++	/* 44100 Hz */
++	{ 0x532c, 0x6a69, 0x40d5, 0x50f2, 0xe550 },
++	/* 48000 Hz */
++	{ 0x463c, 0x59d9, 0x6d76, 0x44a2, 0xf7a0 },
++	/* 88200 Hz */
++	{ 0x532e, 0x6a7b, 0x40f7, 0x5294, 0x5ef1 },
++	/* 96000 Hz */
++	{ 0x463e, 0x59db, 0x6da8, 0x45d4, 0x5101 },
++};
++
++static const u16 tfa9879_eq_word2[][TFA9879_EQ_BANDS][TFA9879_EQ_STEPS] = {
++	{ /* 44100 Hz */
++		{
++			0xdc0e, 0xd410, 0xd412, 0xcc14, 0xcc18, 0xc41a, 0xfd1e, 0xfd22,
++			0xf526, 0xed2c, 0xe530, 0xe538, 0xdd3e, 0xd546, 0xd54e, 0xcd58,
++			0xcd64, 0xc570, 0xc57e, 0xfe8e, 0xf69e, 0xeeb2, 0xe6c8, 0xe6e2,
++			0xdefc,
++		},
++		{
++			0xc20e, 0xc210, 0xfb12, 0xf314, 0xeb18, 0xeb1a, 0xe31e, 0xdb22,
++			0xdb26, 0xd32c, 0xd330, 0xcb38, 0xcb3e, 0xc346, 0xfc4e, 0xfc58,
++			0xf464, 0xec70, 0xe47e, 0xe48e, 0xdc9e, 0xd4b2, 0xd4c8, 0xcce2,
++			0xccfc,
++		},
++		{
++			0xd90e, 0xd910, 0xd112, 0xd114, 0xc918, 0xc91a, 0xc11e, 0xc122,
++			0xfa26, 0xfa2c, 0xf230, 0xea38, 0xe23e, 0xe246, 0xda4e, 0xda58,
++			0xd264, 0xd270, 0xca7e, 0xca8e, 0xc29e, 0xfbb2, 0xfbc8, 0xf3e2,
++			0xebfc,
++		},
++		{
++			0xe80e, 0xe010, 0xe012, 0xd814, 0xd818, 0xd81a, 0xd01e, 0xd022,
++			0xc826, 0xc82c, 0xc830, 0xc038, 0xc03e, 0xf946, 0xf94e, 0xf158,
++			0xe964, 0xe970, 0xe17e, 0xe18e, 0xd99e, 0xd1b2, 0xd1c8, 0xd1e2,
++			0xc9fc,
++		},
++		{
++			0x780e, 0x7810, 0x7812, 0x7814, 0xf818, 0xf81a, 0xf81e, 0xf022,
++			0xf026, 0xe82c, 0xe830, 0xe038, 0xe03e, 0xe046, 0xd84e, 0xd858,
++			0xd064, 0xd070, 0xc87e, 0xc88e, 0xc89e, 0xc0b2, 0xc0c8, 0xf9e2,
++			0xf9fc,
++		},
++	},
++	{ /* 48000 Hz */
++		{
++			0xd40e, 0xcc10, 0xcc12, 0xc414, 0xc418, 0xfd1a, 0xf51e, 0xed22,
++			0xed26, 0xe52c, 0xdd30, 0xdd38, 0xd53e, 0xd546, 0xcd4e, 0xcd58,
++			0xc564, 0xfe70, 0xf67e, 0xf68e, 0xee9e, 0xe6b2, 0xdec8, 0xdee2,
++			0xd6fc,
++		},
++		{
++			0xfb0e, 0xfb10, 0xf312, 0xeb14, 0xe318, 0xe31a, 0xdb1e, 0xd322,
++			0xd326, 0xcb2c, 0xcb30, 0xc338, 0xc33e, 0xfc46, 0xf44e, 0xec58,
++			0xec64, 0xe470, 0xdc7e, 0xdc8e, 0xd49e, 0xd4b2, 0xccc8, 0xcce2,
++			0xc4fc,
++		},
++		{
++			0xd90e, 0xd110, 0xd112, 0xc914, 0xc918, 0xc11a, 0xc11e, 0xfa22,
++			0xf226, 0xf22c, 0xea30, 0xe238, 0xe23e, 0xda46, 0xd24e, 0xd258,
++			0xca64, 0xca70, 0xc27e, 0xc28e, 0xfb9e, 0xf3b2, 0xf3c8, 0xebe2,
++			0xe3fc,
++		},
++		{
++			0xe00e, 0xe010, 0xd812, 0xd814, 0xd018, 0xd01a, 0xd01e, 0xc822,
++			0xc826, 0xc82c, 0xc030, 0xc038, 0xf93e, 0xf146, 0xf14e, 0xe958,
++			0xe164, 0xe170, 0xd97e, 0xd98e, 0xd19e, 0xd1b2, 0xc9c8, 0xc9e2,
++			0xc1fc,
++		},
++		{
++			0x700e, 0x7810, 0x7812, 0x7814, 0xf818, 0xf81a, 0xf81e, 0xf022,
++			0xf026, 0xe82c, 0xe830, 0xe838, 0xe03e, 0xe046, 0xd84e, 0xd858,
++			0xd064, 0xd070, 0xd07e, 0xc88e, 0xc89e, 0xc8b2, 0xc0c8, 0xc0e2,
++			0xf9fc,
++		},
++	},
++	{ /* 88200 Hz */
++		{
++			0xdd0e, 0xd510, 0xd512, 0xcd14, 0xcd18, 0xc51a, 0xc51e, 0xfe22,
++			0xf626, 0xee2c, 0xe630, 0xe638, 0xde3e, 0xd646, 0xd64e, 0xce58,
++			0xce64, 0xc670, 0xc67e, 0xff8e, 0xf79e, 0xefb2, 0xe7c8, 0xe7e2,
++			0xdffc,
++		},
++		{
++			0xcb0e, 0xc310, 0xfc12, 0xfc14, 0xf418, 0xec1a, 0xe41e, 0xe422,
++			0xdc26, 0xd42c, 0xd430, 0xcc38, 0xcc3e, 0xc446, 0xc44e, 0xfd58,
++			0xf564, 0xed70, 0xe57e, 0xe58e, 0xdd9e, 0xd5b2, 0xd5c8, 0xcde2,
++			0xcdfc,
++		},
++		{
++			0xe20e, 0xe210, 0xda12, 0xda14, 0xd218, 0xd21a, 0xca1e, 0xca22,
++			0xc226, 0xfb2c, 0xfb30, 0xf338, 0xeb3e, 0xe346, 0xe34e, 0xdb58,
++			0xdb64, 0xd370, 0xcb7e, 0xcb8e, 0xc39e, 0xc3b2, 0xfcc8, 0xf4e2,
++			0xf4fc,
++		},
++		{
++			0xc00e, 0xc010, 0xf912, 0xf114, 0xf118, 0xe91a, 0xe11e, 0xe122,
++			0xd926, 0xd92c, 0xd130, 0xd138, 0xc93e, 0xc946, 0xc14e, 0xc158,
++			0xfa64, 0xfa70, 0xf27e, 0xea8e, 0xe29e, 0xe2b2, 0xdac8, 0xdae2,
++			0xd2fc,
++		},
++		{
++			0xf80e, 0xf810, 0xf812, 0xf014, 0xf018, 0xe81a, 0xe81e, 0xe022,
++			0xe026, 0xe02c, 0xd830, 0xd838, 0xd03e, 0xd046, 0xd04e, 0xc858,
++			0xc864, 0xc070, 0xc07e, 0xf98e, 0xf99e, 0xf1b2, 0xe9c8, 0xe9e2,
++			0xe1fc,
++		},
++	},
++	{ /* 96000 Hz */
++		{
++			0xd50e, 0xd510, 0xcd12, 0xcd14, 0xc518, 0xfe1a, 0xf61e, 0xf622,
++			0xee26, 0xe62c, 0xde30, 0xde38, 0xd63e, 0xd646, 0xce4e, 0xce58,
++			0xc664, 0xff70, 0xf77e, 0xf78e, 0xef9e, 0xe7b2, 0xdfc8, 0xdfe2,
++			0xd7fc,
++		},
++		{
++			0xc30e, 0xfc10, 0xf412, 0xec14, 0xec18, 0xe41a, 0xdc1e, 0xdc22,
++			0xd426, 0xd42c, 0xcc30, 0xcc38, 0xc43e, 0xfd46, 0xf54e, 0xf558,
++			0xed64, 0xe570, 0xdd7e, 0xdd8e, 0xd59e, 0xd5b2, 0xcdc8, 0xcde2,
++			0xc5fc,
++		},
++		{
++			0xe20e, 0xda10, 0xd212, 0xd214, 0xca18, 0xca1a, 0xc21e, 0xc222,
++			0xfb26, 0xf32c, 0xf330, 0xeb38, 0xe33e, 0xe346, 0xdb4e, 0xd358,
++			0xd364, 0xcb70, 0xcb7e, 0xc38e, 0xc39e, 0xfcb2, 0xf4c8, 0xece2,
++			0xe4fc,
++		},
++		{
++			0xf90e, 0xf910, 0xf112, 0xe914, 0xe918, 0xe11a, 0xe11e, 0xd922,
++			0xd926, 0xd12c, 0xd130, 0xc938, 0xc93e, 0xc146, 0xc14e, 0xfa58,
++			0xf264, 0xf270, 0xea7e, 0xe28e, 0xe29e, 0xdab2, 0xd2c8, 0xd2e2,
++			0xcafc,
++		},
++		{
++			0xf80e, 0xf810, 0xf012, 0xf014, 0xe818, 0xe81a, 0xe01e, 0xe022,
++			0xd826, 0xd82c, 0xd830, 0xd038, 0xd03e, 0xc846, 0xc84e, 0xc858,
++			0xc064, 0xc070, 0xf97e, 0xf98e, 0xf19e, 0xe9b2, 0xe9c8, 0xe1e2,
++			0xe1fc,
++		},
++	},
++};
+diff --git a/sound/soc/codecs/tfa9879.c b/sound/soc/codecs/tfa9879.c
+index ac0c5c3..b1b1ca9 100644
+--- a/sound/soc/codecs/tfa9879.c
++++ b/sound/soc/codecs/tfa9879.c
+@@ -7,64 +7,202 @@
+ 
+ #include <linux/module.h>
+ #include <linux/init.h>
++#include <linux/delay.h>
+ #include <linux/i2c.h>
+-#include <linux/regmap.h>
+ #include <sound/soc.h>
+ #include <sound/tlv.h>
+ #include <sound/pcm_params.h>
+ 
+ #include "tfa9879.h"
++#include "tfa9879-eq.h"
++
++#define TFA9879_MAX_AMPS	2
++#define TFA9879_I2C_TRIES	3
++#define TFA9879_NUM_REGS	(TFA9879_MISC_CONTROL + 1)
++
++/* 0.5 dB steps */
++#define TFA9879_VOL_MAX		100
++#define TFA9879_VOL_SCALE	10 /* control units per step */
++#define TFA9879_VOL_0DB		0x30
++#define TFA9879_VOL_MUTE	0xbd
++
++struct tfa9879_settings {
++	unsigned int rate;
++	unsigned int eq_rate;
++	unsigned int eq_gain[TFA9879_EQ_BANDS];
++	unsigned int hpf_freq;
++	unsigned int deemph;
++	unsigned int mute;
++	unsigned int stream_mute;
++	unsigned int regs[TFA9879_NUM_REGS];
++};
+ 
+ struct tfa9879_priv {
+-	struct regmap *regmap;
++	struct tfa9879_settings cur;	/* accepted by all amplifiers */
++	struct i2c_client *client[TFA9879_MAX_AMPS];
++	unsigned int mono_sel[TFA9879_MAX_AMPS];
++	int num_amps;
+ 	int lsb_justified;
+ };
+ 
++static const unsigned int hpf_freq_hz[] = {
++	8, 20, 40, 60, 80, 100, 120, 150, 200, 250, 300, 400, 500
++};
++
++static void tfa9879_set_bits(struct tfa9879_settings *new, unsigned int reg,
++			     unsigned int mask, unsigned int val)
++{
++	new->regs[reg] = (new->regs[reg] & ~mask) | val;
++}
++
++static void tfa9879_calc_regs(struct tfa9879_settings *new)
++{
++	unsigned int deemph = TFA9879_DE_PHAS_NONE;
++	unsigned int x, hp_ctrl;
++	bool active = false;
++	int i;
++
++	for (i = 0; i < TFA9879_EQ_BANDS; i++) {
++		if (new->eq_gain[i] != TFA9879_EQ_GAIN_MAX)
++			active = true;
++		new->regs[TFA9879_EQUALIZER_A1 + 2 * i] =
++			tfa9879_eq_word1[new->eq_rate][i];
++		new->regs[TFA9879_EQUALIZER_A2 + 2 * i] =
++			tfa9879_eq_word2[new->eq_rate][i][new->eq_gain[i]];
++	}
++	tfa9879_set_bits(new, TFA9879_BYPASS_CONTROL, TFA9879_EQ_BP_MASK,
++			 !active << TFA9879_EQ_BP_SHIFT);
++
++	/* 4096 * (1 - exp(-2 * pi * freq / rate)) */
++	x = hpf_freq_hz[new->hpf_freq] * 628319 / new->rate;
++	hp_ctrl = DIV_ROUND_CLOSEST((x - x * x / 200000) * 4096, 100000);
++	tfa9879_set_bits(new, TFA9879_HIGH_PASS_FILTER, TFA9879_HP_CTRL_MASK,
++			 hp_ctrl << TFA9879_HP_CTRL_SHIFT);
++
++	if (new->deemph && new->rate == 44100)
++		deemph = TFA9879_DE_PHAS_44100;
++	else if (new->deemph && new->rate == 48000)
++		deemph = TFA9879_DE_PHAS_48000;
++	tfa9879_set_bits(new, TFA9879_MISC_CONTROL, TFA9879_DE_PHAS_MASK,
++			 deemph << TFA9879_DE_PHAS_SHIFT);
++
++	tfa9879_set_bits(new, TFA9879_MISC_CONTROL, TFA9879_S_MUTE_MASK,
++			 (new->mute || new->stream_mute) << TFA9879_S_MUTE_SHIFT);
++}
++
++static int tfa9879_send(struct tfa9879_priv *tfa9879, int amp,
++			unsigned int reg, unsigned int val)
++{
++	struct i2c_client *client = tfa9879->client[amp];
++	int i, ret;
++
++	if (reg == TFA9879_SERIAL_INTERFACE_1) {
++		val &= ~TFA9879_MONO_SEL_MASK;
++		val |= tfa9879->mono_sel[amp] << TFA9879_MONO_SEL_SHIFT;
++	}
++
++	for (i = 0; i < TFA9879_I2C_TRIES; i++) {
++		if (i)
++			usleep_range(1000, 2000);
++		ret = i2c_smbus_write_word_swapped(client, reg, val);
++		/* a stuck bus blocks for 1 s */
++		if (!ret || ret == -ETIMEDOUT)
++			break;
++	}
++
++	if (ret)
++		dev_err_ratelimited(&client->dev,
++				    "amplifier %#x: write to register %#x failed: %pe\n",
++				    client->addr, reg, ERR_PTR(ret));
++	else if (i)
++		dev_warn_ratelimited(&client->dev,
++				     "amplifier %#x: write to register %#x needed %d tries\n",
++				     client->addr, reg, i + 1);
++
++	return ret;
++}
++
++/* all or nothing; returns 1 if something changed */
++static int tfa9879_apply(struct tfa9879_priv *tfa9879,
++			 struct tfa9879_settings *new, bool send_all)
++{
++	struct tfa9879_settings *cur = &tfa9879->cur;
++	int i, reg, ret;
++
++	tfa9879_calc_regs(new);
++
++	for (i = 0; i < tfa9879->num_amps * TFA9879_NUM_REGS; i++) {
++		reg = i % TFA9879_NUM_REGS;
++		if (!send_all && new->regs[reg] == cur->regs[reg])
++			continue;
++		ret = tfa9879_send(tfa9879, i / TFA9879_NUM_REGS, reg, new->regs[reg]);
++		if (ret)
++			goto undo;
++	}
++
++	ret = !!memcmp(cur, new, sizeof(*cur));
++	*cur = *new;
++	return ret;
++
++undo:
++	while (i--) {
++		reg = i % TFA9879_NUM_REGS;
++		if (new->regs[reg] != cur->regs[reg] &&
++		    tfa9879_send(tfa9879, i / TFA9879_NUM_REGS, reg,
++				 cur->regs[reg]) == -ETIMEDOUT)
++			break;
++	}
++
++	return ret;
++}
++
++/* called with io_mutex held */
++static int tfa9879_write(struct snd_soc_component *component, unsigned int reg,
++			 unsigned int val)
++{
++	struct tfa9879_priv *tfa9879 = snd_soc_component_get_drvdata(component);
++	struct tfa9879_settings new = tfa9879->cur;
++
++	new.regs[reg] = val;
++	return min(tfa9879_apply(tfa9879, &new, false), 0);
++}
++
++static unsigned int tfa9879_read(struct snd_soc_component *component,
++				 unsigned int reg)
++{
++	struct tfa9879_priv *tfa9879 = snd_soc_component_get_drvdata(component);
++
++	return tfa9879->cur.regs[reg];
++}
++
+ static int tfa9879_hw_params(struct snd_pcm_substream *substream,
+ 			     struct snd_pcm_hw_params *params,
+ 			     struct snd_soc_dai *dai)
+ {
+ 	struct snd_soc_component *component = dai->component;
+ 	struct tfa9879_priv *tfa9879 = snd_soc_component_get_drvdata(component);
++	struct tfa9879_settings new;
++	int eq_rate;
+ 	int fs;
+ 	int i2s_set = 0;
++	int ret;
+ 
+ 	switch (params_rate(params)) {
+-	case 8000:
+-		fs = TFA9879_I2S_FS_8000;
+-		break;
+-	case 11025:
+-		fs = TFA9879_I2S_FS_11025;
+-		break;
+-	case 12000:
+-		fs = TFA9879_I2S_FS_12000;
+-		break;
+-	case 16000:
+-		fs = TFA9879_I2S_FS_16000;
+-		break;
+-	case 22050:
+-		fs = TFA9879_I2S_FS_22050;
+-		break;
+-	case 24000:
+-		fs = TFA9879_I2S_FS_24000;
+-		break;
+-	case 32000:
+-		fs = TFA9879_I2S_FS_32000;
+-		break;
+ 	case 44100:
+ 		fs = TFA9879_I2S_FS_44100;
++		eq_rate = 0;
+ 		break;
+ 	case 48000:
+ 		fs = TFA9879_I2S_FS_48000;
+-		break;
+-	case 64000:
+-		fs = TFA9879_I2S_FS_64000;
++		eq_rate = 1;
+ 		break;
+ 	case 88200:
+ 		fs = TFA9879_I2S_FS_88200;
++		eq_rate = 2;
+ 		break;
+ 	case 96000:
+ 		fs = TFA9879_I2S_FS_96000;
++		eq_rate = 3;
+ 		break;
+ 	default:
+ 		return -EINVAL;
+@@ -81,35 +219,46 @@ static int tfa9879_hw_params(struct snd_pcm_substream *substream,
+ 		return -EINVAL;
+ 	}
+ 
++	mutex_lock(&component->io_mutex);
++	new = tfa9879->cur;
++	new.rate = params_rate(params);
++	new.eq_rate = eq_rate;
+ 	if (tfa9879->lsb_justified)
+-		snd_soc_component_update_bits(component,
+-					      TFA9879_SERIAL_INTERFACE_1,
+-					      TFA9879_I2S_SET_MASK,
+-					      i2s_set << TFA9879_I2S_SET_SHIFT);
+-
+-	snd_soc_component_update_bits(component, TFA9879_SERIAL_INTERFACE_1,
+-				      TFA9879_I2S_FS_MASK,
+-				      fs << TFA9879_I2S_FS_SHIFT);
+-	return 0;
++		tfa9879_set_bits(&new, TFA9879_SERIAL_INTERFACE_1,
++				 TFA9879_I2S_SET_MASK,
++				 i2s_set << TFA9879_I2S_SET_SHIFT);
++	tfa9879_set_bits(&new, TFA9879_SERIAL_INTERFACE_1, TFA9879_I2S_FS_MASK,
++			 fs << TFA9879_I2S_FS_SHIFT);
++	ret = tfa9879_apply(tfa9879, &new, true);
++	mutex_unlock(&component->io_mutex);
++
++	return min(ret, 0);
+ }
+ 
+ static int tfa9879_mute_stream(struct snd_soc_dai *dai, int mute, int direction)
+ {
+ 	struct snd_soc_component *component = dai->component;
++	struct tfa9879_priv *tfa9879 = snd_soc_component_get_drvdata(component);
++	struct tfa9879_settings new;
++	int ret;
+ 
+-	snd_soc_component_update_bits(component, TFA9879_MISC_CONTROL,
+-				      TFA9879_S_MUTE_MASK,
+-				      !!mute << TFA9879_S_MUTE_SHIFT);
++	mutex_lock(&component->io_mutex);
++	new = tfa9879->cur;
++	new.stream_mute = mute;
++	ret = tfa9879_apply(tfa9879, &new, false);
++	mutex_unlock(&component->io_mutex);
+ 
+-	return 0;
++	return min(ret, 0);
+ }
+ 
+ static int tfa9879_set_fmt(struct snd_soc_dai *dai, unsigned int fmt)
+ {
+ 	struct snd_soc_component *component = dai->component;
+ 	struct tfa9879_priv *tfa9879 = snd_soc_component_get_drvdata(component);
++	struct tfa9879_settings new;
+ 	int i2s_set;
+ 	int sck_pol;
++	int ret;
+ 
+ 	switch (fmt & SND_SOC_DAIFMT_CLOCK_PROVIDER_MASK) {
+ 	case SND_SOC_DAIFMT_CBC_CFC:
+@@ -146,45 +295,42 @@ static int tfa9879_set_fmt(struct snd_soc_dai *dai, unsigned int fmt)
+ 		return -EINVAL;
+ 	}
+ 
+-	snd_soc_component_update_bits(component, TFA9879_SERIAL_INTERFACE_1,
+-				      TFA9879_SCK_POL_MASK,
+-				      sck_pol << TFA9879_SCK_POL_SHIFT);
+-	snd_soc_component_update_bits(component, TFA9879_SERIAL_INTERFACE_1,
+-				      TFA9879_I2S_SET_MASK,
+-				      i2s_set << TFA9879_I2S_SET_SHIFT);
+-	return 0;
++	mutex_lock(&component->io_mutex);
++	new = tfa9879->cur;
++	tfa9879_set_bits(&new, TFA9879_SERIAL_INTERFACE_1, TFA9879_SCK_POL_MASK,
++			 sck_pol << TFA9879_SCK_POL_SHIFT);
++	tfa9879_set_bits(&new, TFA9879_SERIAL_INTERFACE_1, TFA9879_I2S_SET_MASK,
++			 i2s_set << TFA9879_I2S_SET_SHIFT);
++	ret = tfa9879_apply(tfa9879, &new, false);
++	mutex_unlock(&component->io_mutex);
++
++	return min(ret, 0);
+ }
+ 
+-static const struct reg_default tfa9879_regs[] = {
+-	{ TFA9879_DEVICE_CONTROL,	0x0000 }, /* 0x00 */
+-	{ TFA9879_SERIAL_INTERFACE_1,	0x0a18 }, /* 0x01 */
+-	{ TFA9879_PCM_IOM2_FORMAT_1,	0x0007 }, /* 0x02 */
+-	{ TFA9879_SERIAL_INTERFACE_2,	0x0a18 }, /* 0x03 */
+-	{ TFA9879_PCM_IOM2_FORMAT_2,	0x0007 }, /* 0x04 */
+-	{ TFA9879_EQUALIZER_A1,		0x59dd }, /* 0x05 */
+-	{ TFA9879_EQUALIZER_A2,		0xc63e }, /* 0x06 */
+-	{ TFA9879_EQUALIZER_B1,		0x651a }, /* 0x07 */
+-	{ TFA9879_EQUALIZER_B2,		0xe53e }, /* 0x08 */
+-	{ TFA9879_EQUALIZER_C1,		0x4616 }, /* 0x09 */
+-	{ TFA9879_EQUALIZER_C2,		0xd33e }, /* 0x0a */
+-	{ TFA9879_EQUALIZER_D1,		0x4df3 }, /* 0x0b */
+-	{ TFA9879_EQUALIZER_D2,		0xea3e }, /* 0x0c */
+-	{ TFA9879_EQUALIZER_E1,		0x5ee0 }, /* 0x0d */
+-	{ TFA9879_EQUALIZER_E2,		0xf93e }, /* 0x0e */
+-	{ TFA9879_BYPASS_CONTROL,	0x0093 }, /* 0x0f */
+-	{ TFA9879_DYNAMIC_RANGE_COMPR,	0x92ba }, /* 0x10 */
+-	{ TFA9879_BASS_TREBLE,		0x12a5 }, /* 0x11 */
+-	{ TFA9879_HIGH_PASS_FILTER,	0x0004 }, /* 0x12 */
+-	{ TFA9879_VOLUME_CONTROL,	0x10bd }, /* 0x13 */
+-	{ TFA9879_MISC_CONTROL,		0x0000 }, /* 0x14 */
++static const unsigned int tfa9879_defaults[TFA9879_NUM_REGS] = {
++	[TFA9879_DEVICE_CONTROL]	= 0x0000, /* 0x00 */
++	[TFA9879_SERIAL_INTERFACE_1]	= 0x0a18, /* 0x01 */
++	[TFA9879_PCM_IOM2_FORMAT_1]	= 0x0007, /* 0x02 */
++	[TFA9879_SERIAL_INTERFACE_2]	= 0x0a18, /* 0x03 */
++	[TFA9879_PCM_IOM2_FORMAT_2]	= 0x0007, /* 0x04 */
++	[TFA9879_EQUALIZER_A1]		= 0x59dd, /* 0x05 */
++	[TFA9879_EQUALIZER_A2]		= 0xc63e, /* 0x06 */
++	[TFA9879_EQUALIZER_B1]		= 0x651a, /* 0x07 */
++	[TFA9879_EQUALIZER_B2]		= 0xe53e, /* 0x08 */
++	[TFA9879_EQUALIZER_C1]		= 0x4616, /* 0x09 */
++	[TFA9879_EQUALIZER_C2]		= 0xd33e, /* 0x0a */
++	[TFA9879_EQUALIZER_D1]		= 0x4df3, /* 0x0b */
++	[TFA9879_EQUALIZER_D2]		= 0xea3e, /* 0x0c */
++	[TFA9879_EQUALIZER_E1]		= 0x5ee0, /* 0x0d */
++	[TFA9879_EQUALIZER_E2]		= 0xf93e, /* 0x0e */
++	[TFA9879_BYPASS_CONTROL]	= 0x0093, /* 0x0f */
++	[TFA9879_DYNAMIC_RANGE_COMPR]	= 0x92ba, /* 0x10 */
++	[TFA9879_BASS_TREBLE]		= 0x12a5, /* 0x11 */
++	[TFA9879_HIGH_PASS_FILTER]	= 0x0004, /* 0x12 */
++	[TFA9879_VOLUME_CONTROL]	= 0x1080, /* 0x13, -40 dB */
++	[TFA9879_MISC_CONTROL]		= 0x0000, /* 0x14 */
+ };
+ 
+-static bool tfa9879_volatile_reg(struct device *dev, unsigned int reg)
+-{
+-	return reg == TFA9879_MISC_STATUS;
+-}
+-
+-static const DECLARE_TLV_DB_SCALE(volume_tlv, -7050, 50, 1);
+ static const DECLARE_TLV_DB_SCALE(tb_gain_tlv, -1800, 200, 0);
+ static const char * const tb_freq_text[] = {
+ 	"Low", "Mid", "High"
+@@ -196,15 +342,250 @@ static const struct soc_enum bass_freq_enum =
+ 	SOC_ENUM_SINGLE(TFA9879_BASS_TREBLE, TFA9879_F_BASS_SHIFT,
+ 			ARRAY_SIZE(tb_freq_text), tb_freq_text);
+ 
++static const DECLARE_TLV_DB_SCALE(eq_gain_tlv, -TFA9879_EQ_GAIN_MAX * 100, 100, 0);
++
++static const DECLARE_TLV_DB_SCALE(p_lim_tlv, -12400, 50, 0);
++
++static const char * const drc_at_lvl_text[] = {
++	"-12 dBFS", "-10 dBFS", "-8 dBFS", "-6 dBFS", "-5 dBFS", "-4 dBFS",
++	"-3 dBFS", "-2 dBFS", "-1 dBFS", "0 dBFS", "1 dBFS", "2 dBFS",
++	"4 dBFS", "6 dBFS", "8 dBFS", "10 dBFS"
++};
++
++static const char * const drc_at_rate_text[] = {
++	"3 dB/ms", "2.7 dB/ms", "2.25 dB/ms", "1.8 dB/ms", "1.35 dB/ms",
++	"0.9 dB/ms", "0.45 dB/ms", "0.225 dB/ms", "0.15 dB/ms", "0.11 dB/ms",
++	"0.09 dB/ms", "0.075 dB/ms", "0.065 dB/ms", "0.06 dB/ms",
++	"0.055 dB/ms", "0.05 dB/ms"
++};
++
++/* relative to the attack level */
++static const char * const drc_rl_lvl_text[] = {
++	"-29 dB", "-26 dB", "-23 dB", "-20 dB", "-18 dB", "-16 dB", "-14 dB",
++	"-12 dB", "-10 dB", "-8 dB", "-6 dB", "-4 dB", "-3 dB", "-2 dB",
++	"-1 dB", "0 dB"
++};
++
++static const char * const drc_rl_rate_text[] = {
++	"0.5 dB/ms", "0.137 dB/ms", "0.075 dB/ms", "0.05 dB/ms", "0.036 dB/ms",
++	"0.03 dB/ms", "0.026 dB/ms", "0.021 dB/ms", "0.020 dB/ms",
++	"0.017 dB/ms", "0.015 dB/ms", "0.014 dB/ms", "0.013 dB/ms",
++	"0.012 dB/ms", "0.011 dB/ms", "0.01 dB/ms"
++};
++
++static SOC_ENUM_SINGLE_DECL(drc_at_lvl_enum, TFA9879_DYNAMIC_RANGE_COMPR,
++			    TFA9879_AT_LVL_SHIFT, drc_at_lvl_text);
++static SOC_ENUM_SINGLE_DECL(drc_at_rate_enum, TFA9879_DYNAMIC_RANGE_COMPR,
++			    TFA9879_AT_RATE_SHIFT, drc_at_rate_text);
++static SOC_ENUM_SINGLE_DECL(drc_rl_lvl_enum, TFA9879_DYNAMIC_RANGE_COMPR,
++			    TFA9879_RL_LVL_SHIFT, drc_rl_lvl_text);
++static SOC_ENUM_SINGLE_DECL(drc_rl_rate_enum, TFA9879_DYNAMIC_RANGE_COMPR,
++			    TFA9879_RL_RATE_SHIFT, drc_rl_rate_text);
++
++static int tfa9879_eq_get(struct snd_kcontrol *kcontrol,
++			  struct snd_ctl_elem_value *ucontrol)
++{
++	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
++	struct tfa9879_priv *tfa9879 = snd_soc_component_get_drvdata(component);
++	struct soc_mixer_control *mc = (struct soc_mixer_control *)kcontrol->private_value;
++
++	ucontrol->value.integer.value[0] = tfa9879->cur.eq_gain[mc->reg];
++	return 0;
++}
++
++static int tfa9879_eq_put(struct snd_kcontrol *kcontrol,
++			  struct snd_ctl_elem_value *ucontrol)
++{
++	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
++	struct tfa9879_priv *tfa9879 = snd_soc_component_get_drvdata(component);
++	struct soc_mixer_control *mc = (struct soc_mixer_control *)kcontrol->private_value;
++	long step = ucontrol->value.integer.value[0];
++	struct tfa9879_settings new;
++	int ret;
++
++	if (step < 0 || step >= TFA9879_EQ_STEPS)
++		return -EINVAL;
++
++	mutex_lock(&component->io_mutex);
++	new = tfa9879->cur;
++	new.eq_gain[mc->reg] = step;
++	ret = tfa9879_apply(tfa9879, &new, false);
++	mutex_unlock(&component->io_mutex);
++
++	return ret;
++}
++
++static const char * const hpf_freq_text[] = {
++	"8 Hz", "20 Hz", "40 Hz", "60 Hz", "80 Hz", "100 Hz", "120 Hz",
++	"150 Hz", "200 Hz", "250 Hz", "300 Hz", "400 Hz", "500 Hz"
++};
++static SOC_ENUM_SINGLE_EXT_DECL(hpf_freq_enum, hpf_freq_text);
++
++static int tfa9879_hpf_freq_get(struct snd_kcontrol *kcontrol,
++				struct snd_ctl_elem_value *ucontrol)
++{
++	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
++	struct tfa9879_priv *tfa9879 = snd_soc_component_get_drvdata(component);
++
++	ucontrol->value.enumerated.item[0] = tfa9879->cur.hpf_freq;
++	return 0;
++}
++
++static int tfa9879_hpf_freq_put(struct snd_kcontrol *kcontrol,
++				struct snd_ctl_elem_value *ucontrol)
++{
++	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
++	struct tfa9879_priv *tfa9879 = snd_soc_component_get_drvdata(component);
++	unsigned int item = ucontrol->value.enumerated.item[0];
++	struct tfa9879_settings new;
++	int ret;
++
++	if (item >= ARRAY_SIZE(hpf_freq_hz))
++		return -EINVAL;
++
++	mutex_lock(&component->io_mutex);
++	new = tfa9879->cur;
++	new.hpf_freq = item;
++	ret = tfa9879_apply(tfa9879, &new, false);
++	mutex_unlock(&component->io_mutex);
++
++	return ret;
++}
++
++static int tfa9879_deemph_get(struct snd_kcontrol *kcontrol,
++			      struct snd_ctl_elem_value *ucontrol)
++{
++	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
++	struct tfa9879_priv *tfa9879 = snd_soc_component_get_drvdata(component);
++
++	ucontrol->value.integer.value[0] = tfa9879->cur.deemph;
++	return 0;
++}
++
++static int tfa9879_deemph_put(struct snd_kcontrol *kcontrol,
++			      struct snd_ctl_elem_value *ucontrol)
++{
++	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
++	struct tfa9879_priv *tfa9879 = snd_soc_component_get_drvdata(component);
++	struct tfa9879_settings new;
++	int ret;
++
++	mutex_lock(&component->io_mutex);
++	new = tfa9879->cur;
++	new.deemph = !!ucontrol->value.integer.value[0];
++	ret = tfa9879_apply(tfa9879, &new, false);
++	mutex_unlock(&component->io_mutex);
++
++	return ret;
++}
++
++static int tfa9879_volume_get(struct snd_kcontrol *kcontrol,
++			      struct snd_ctl_elem_value *ucontrol)
++{
++	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
++	unsigned int val;
++
++	val = snd_soc_component_read(component, TFA9879_VOLUME_CONTROL) &
++	      TFA9879_VOL_MASK;
++	ucontrol->value.integer.value[0] =
++		val == TFA9879_VOL_MUTE ? 0 :
++		(TFA9879_VOL_MAX + TFA9879_VOL_0DB - val) * TFA9879_VOL_SCALE;
++
++	return 0;
++}
++
++static int tfa9879_volume_put(struct snd_kcontrol *kcontrol,
++			      struct snd_ctl_elem_value *ucontrol)
++{
++	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
++	struct tfa9879_priv *tfa9879 = snd_soc_component_get_drvdata(component);
++	long vol = ucontrol->value.integer.value[0];
++	struct tfa9879_settings new;
++	unsigned int val;
++	int ret;
++
++	if (vol < 0 || vol > TFA9879_VOL_MAX * TFA9879_VOL_SCALE)
++		return -EINVAL;
++
++	vol = DIV_ROUND_CLOSEST(vol, TFA9879_VOL_SCALE);
++	val = vol ? TFA9879_VOL_MAX + TFA9879_VOL_0DB - vol : TFA9879_VOL_MUTE;
++
++	mutex_lock(&component->io_mutex);
++	new = tfa9879->cur;
++	tfa9879_set_bits(&new, TFA9879_VOLUME_CONTROL, TFA9879_VOL_MASK,
++			 val << TFA9879_VOL_SHIFT);
++	ret = tfa9879_apply(tfa9879, &new, false);
++	mutex_unlock(&component->io_mutex);
++
++	return ret;
++}
++
++static int tfa9879_switch_get(struct snd_kcontrol *kcontrol,
++			      struct snd_ctl_elem_value *ucontrol)
++{
++	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
++	struct tfa9879_priv *tfa9879 = snd_soc_component_get_drvdata(component);
++
++	ucontrol->value.integer.value[0] = !tfa9879->cur.mute;
++	return 0;
++}
++
++static int tfa9879_switch_put(struct snd_kcontrol *kcontrol,
++			      struct snd_ctl_elem_value *ucontrol)
++{
++	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
++	struct tfa9879_priv *tfa9879 = snd_soc_component_get_drvdata(component);
++	struct tfa9879_settings new;
++	int ret;
++
++	mutex_lock(&component->io_mutex);
++	new = tfa9879->cur;
++	new.mute = !ucontrol->value.integer.value[0];
++	ret = tfa9879_apply(tfa9879, &new, false);
++	mutex_unlock(&component->io_mutex);
++
++	return ret;
++}
++
++#define TFA9879_EQ(xname, xband) \
++	SOC_SINGLE_EXT_TLV(xname, xband, 0, TFA9879_EQ_STEPS - 1, 0, \
++			   tfa9879_eq_get, tfa9879_eq_put, eq_gain_tlv)
++
+ static const struct snd_kcontrol_new tfa9879_controls[] = {
+-	SOC_SINGLE_TLV("PCM Playback Volume", TFA9879_VOLUME_CONTROL,
+-		       TFA9879_VOL_SHIFT, 0xbd, 1, volume_tlv),
++	SOC_SINGLE_EXT("Master Out Playback Volume", TFA9879_VOLUME_CONTROL, 0,
++		       TFA9879_VOL_MAX * TFA9879_VOL_SCALE, 0,
++		       tfa9879_volume_get, tfa9879_volume_put),
++	SOC_SINGLE_BOOL_EXT("Master Out Playback Switch", 0,
++			    tfa9879_switch_get, tfa9879_switch_put),
+ 	SOC_SINGLE_TLV("Treble Volume", TFA9879_BASS_TREBLE,
+ 		       TFA9879_G_TRBLE_SHIFT, 18, 0, tb_gain_tlv),
+ 	SOC_SINGLE_TLV("Bass Volume", TFA9879_BASS_TREBLE,
+ 		       TFA9879_G_BASS_SHIFT, 18, 0, tb_gain_tlv),
+ 	SOC_ENUM("Treble Corner Freq", treble_freq_enum),
+ 	SOC_ENUM("Bass Corner Freq", bass_freq_enum),
++	TFA9879_EQ("EQ1 125 Hz Playback Volume", 0),
++	TFA9879_EQ("EQ2 400 Hz Playback Volume", 1),
++	TFA9879_EQ("EQ3 1.25 kHz Playback Volume", 2),
++	TFA9879_EQ("EQ4 4 kHz Playback Volume", 3),
++	TFA9879_EQ("EQ5 12.5 kHz Playback Volume", 4),
++	SOC_SINGLE("DRC Playback Switch", TFA9879_BYPASS_CONTROL,
++		   TFA9879_DRC_BP_SHIFT, 1, 1),
++	SOC_ENUM("DRC Attack Level", drc_at_lvl_enum),
++	SOC_ENUM("DRC Attack Rate", drc_at_rate_enum),
++	SOC_ENUM("DRC Release Level", drc_rl_lvl_enum),
++	SOC_ENUM("DRC Release Rate", drc_rl_rate_enum),
++	SOC_SINGLE("High-Pass Filter Playback Switch", TFA9879_BYPASS_CONTROL,
++		   TFA9879_HPF_BP_SHIFT, 1, 1),
++	SOC_ENUM_EXT("High-Pass Filter Freq", hpf_freq_enum,
++		     tfa9879_hpf_freq_get, tfa9879_hpf_freq_put),
++	SOC_SINGLE_BOOL_EXT("De-emphasis Playback Switch", 0,
++			    tfa9879_deemph_get, tfa9879_deemph_put),
++	SOC_SINGLE_TLV("Power Limiter Playback Volume", TFA9879_MISC_CONTROL,
++		       TFA9879_P_LIM_SHIFT, 248, 1, p_lim_tlv),
++	SOC_SINGLE("Soft Clipping Playback Switch", TFA9879_BYPASS_CONTROL,
++		   TFA9879_CLIPCTRL_SHIFT, 1, 1),
++	SOC_SINGLE("Zero-Crossing Playback Switch", TFA9879_VOLUME_CONTROL,
++		   TFA9879_ZR_CRSS_SHIFT, 1, 0),
+ };
+ 
+ static const struct snd_soc_dapm_widget tfa9879_dapm_widgets[] = {
+@@ -226,6 +607,8 @@ static const struct snd_soc_dapm_route tfa9879_dapm_routes[] = {
+ };
+ 
+ static const struct snd_soc_component_driver tfa9879_component = {
++	.read			= tfa9879_read,
++	.write			= tfa9879_write,
+ 	.controls		= tfa9879_controls,
+ 	.num_controls		= ARRAY_SIZE(tfa9879_controls),
+ 	.dapm_widgets		= tfa9879_dapm_widgets,
+@@ -237,17 +620,6 @@ static const struct snd_soc_component_driver tfa9879_component = {
+ 	.endianness		= 1,
+ };
+ 
+-static const struct regmap_config tfa9879_regmap = {
+-	.reg_bits = 8,
+-	.val_bits = 16,
+-
+-	.volatile_reg = tfa9879_volatile_reg,
+-	.max_register = TFA9879_MISC_STATUS,
+-	.reg_defaults = tfa9879_regs,
+-	.num_reg_defaults = ARRAY_SIZE(tfa9879_regs),
+-	.cache_type = REGCACHE_RBTREE,
+-};
+-
+ static const struct snd_soc_dai_ops tfa9879_dai_ops = {
+ 	.hw_params = tfa9879_hw_params,
+ 	.mute_stream = tfa9879_mute_stream,
+@@ -255,10 +627,11 @@ static const struct snd_soc_dai_ops tfa9879_dai_ops = {
+ 	.no_capture_mute = 1,
+ };
+ 
+-#define TFA9879_RATES SNDRV_PCM_RATE_8000_96000
++#define TFA9879_RATES (SNDRV_PCM_RATE_44100 | SNDRV_PCM_RATE_48000 | \
++		       SNDRV_PCM_RATE_88200 | SNDRV_PCM_RATE_96000)
+ 
+-#define TFA9879_FORMATS (SNDRV_PCM_FMTBIT_S16_LE | \
+-			 SNDRV_PCM_FMTBIT_S24_LE)
++/* same width as the capture */
++#define TFA9879_FORMATS SNDRV_PCM_FMTBIT_S24_LE
+ 
+ static struct snd_soc_dai_driver tfa9879_dai = {
+ 	.name = "tfa9879-hifi",
+@@ -273,8 +646,11 @@ static struct snd_soc_dai_driver tfa9879_dai = {
+ 
+ static int tfa9879_i2c_probe(struct i2c_client *i2c)
+ {
++	struct device_node *np = i2c->dev.of_node;
++	struct tfa9879_settings new;
+ 	struct tfa9879_priv *tfa9879;
+-	int i;
++	u32 val;
++	int i, ret;
+ 
+ 	tfa9879 = devm_kzalloc(&i2c->dev, sizeof(*tfa9879), GFP_KERNEL);
+ 	if (!tfa9879)
+@@ -282,14 +658,37 @@ static int tfa9879_i2c_probe(struct i2c_client *i2c)
+ 
+ 	i2c_set_clientdata(i2c, tfa9879);
+ 
+-	tfa9879->regmap = devm_regmap_init_i2c(i2c, &tfa9879_regmap);
+-	if (IS_ERR(tfa9879->regmap))
+-		return PTR_ERR(tfa9879->regmap);
++	tfa9879->client[0] = i2c;
++	tfa9879->num_amps = 1;
++
++	/* second amplifier */
++	if (!of_property_read_u32_index(np, "reg", 1, &val)) {
++		tfa9879->client[1] = devm_i2c_new_dummy_device(&i2c->dev,
++							       i2c->adapter, val);
++		if (IS_ERR(tfa9879->client[1]))
++			return PTR_ERR(tfa9879->client[1]);
++		tfa9879->num_amps = 2;
++	}
++
++	for (i = 0; i < tfa9879->num_amps; i++) {
++		if (of_property_read_u32_index(np, "nxp,mono-select", i, &val))
++			val = TFA9879_MONO_SEL_BOTH;
++		if (val > TFA9879_MONO_SEL_BOTH)
++			return dev_err_probe(&i2c->dev, -EINVAL,
++					     "invalid nxp,mono-select %u\n", val);
++		tfa9879->mono_sel[i] = val;
++	}
++
++	tfa9879->cur.rate = 44100;
++	for (i = 0; i < TFA9879_EQ_BANDS; i++)
++		tfa9879->cur.eq_gain[i] = TFA9879_EQ_GAIN_MAX;
+ 
+ 	/* Ensure the device is in reset state */
+-	for (i = 0; i < ARRAY_SIZE(tfa9879_regs); i++)
+-		regmap_write(tfa9879->regmap,
+-			     tfa9879_regs[i].reg, tfa9879_regs[i].def);
++	memcpy(tfa9879->cur.regs, tfa9879_defaults, sizeof(tfa9879_defaults));
++	new = tfa9879->cur;
++	ret = tfa9879_apply(tfa9879, &new, true);
++	if (ret < 0)
++		return dev_err_probe(&i2c->dev, ret, "amplifier does not answer\n");
+ 
+ 	return devm_snd_soc_register_component(&i2c->dev, &tfa9879_component,
+ 					       &tfa9879_dai, 1);
+diff --git a/sound/soc/codecs/tfa9879.h b/sound/soc/codecs/tfa9879.h
+index 66c88d0..2cebb24 100644
+--- a/sound/soc/codecs/tfa9879.h
++++ b/sound/soc/codecs/tfa9879.h
+@@ -149,7 +149,7 @@
+ #define TFA9879_F_BASS_SHIFT		0
+ 
+ /* TFA9879_HIGH_PASS_FILTER */
+-#define TFA9879_HP_CTRL_MASK		0x00ff
++#define TFA9879_HP_CTRL_MASK		0x01ff
+ #define TFA9879_HP_CTRL_SHIFT		0
+ 
+ /* TFA9879_VOLUME_CONTROL */
+@@ -161,6 +161,9 @@
+ /* TFA9879_MISC_CONTROL */
+ #define TFA9879_DE_PHAS_MASK		0x0c00
+ #define TFA9879_DE_PHAS_SHIFT		10
++#define TFA9879_DE_PHAS_NONE		0
++#define TFA9879_DE_PHAS_44100		2
++#define TFA9879_DE_PHAS_48000		3
+ #define TFA9879_H_MUTE_MASK		0x0200
+ #define TFA9879_H_MUTE_SHIFT		9
+ #define TFA9879_S_MUTE_MASK		0x0100
