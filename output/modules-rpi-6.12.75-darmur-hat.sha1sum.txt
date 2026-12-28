@@ -1,1 +1,1 @@
-82b11dda366ea450740251cddf235f845c6dc2fa  modules-rpi-6.12.75-darmur-hat.tar.gz
+35b22c9a844e272647aa065ce587a7c8e883deae  modules-rpi-6.12.75-darmur-hat.tar.gz

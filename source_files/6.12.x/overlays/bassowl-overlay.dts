@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Definitions for BassOwl-HAT: TAS5825M stereo amplifier
+/dts-v1/;
+/plugin/;
+
+/ {
+	compatible = "brcm,bcm2835";
+
+	fragment@0 {
+		target = <&i2s_clk_producer>;
+		__overlay__ {
+			status = "okay";
+		};
+	};
+
+	fragment@1 {
+		target = <&i2c1>;
+		__overlay__ {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "okay";
+
+			bassowl_amp: tas5825m@4c {
+				compatible = "ti,tas5825m";
+				reg = <0x4c>;
+				pdn-gpios = <&gpio 27 0>;
+				mute-gpios = <&gpio 22 1>;
+				/* 0: stereo, 1: left, 2: right, 3: mono, 4: swapped */
+				ti,channel-select = <0>;
+				#sound-dai-cells = <0>;
+			};
+		};
+	};
+
+	fragment@2 {
+		target = <&sound>;
+		__overlay__ {
+			compatible = "simple-audio-card";
+			simple-audio-card,name = "BassOwl";
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "okay";
+
+			simple-audio-card,dai-link@0 {
+				reg = <0>;
+				format = "i2s";
+				bitclock-master = <&bassowl_cpu>;
+				frame-master = <&bassowl_cpu>;
+
+				bassowl_cpu: cpu {
+					sound-dai = <&i2s_clk_producer>;
+					dai-tdm-slot-num = <2>;
+					dai-tdm-slot-width = <32>;
+				};
+
+				codec {
+					sound-dai = <&bassowl_amp>;
+				};
+			};
+		};
+	};
+
+	/* mono wins over swap */
+	fragment@3 {
+		target = <&bassowl_amp>;
+		__dormant__ {
+			ti,channel-select = <3>;
+		};
+	};
+
+	__overrides__ {
+		mono = <0>,"+3";
+		swap = <&bassowl_amp>,"ti,channel-select:0=4";
+	};
+};
