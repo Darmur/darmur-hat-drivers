@@ -5,6 +5,7 @@ Kernel modules and device tree overlays for my Raspberry Pi HATs, packaged for t
 | HAT | Overlay | Module | Usage |
 |---|---|---|---|
 | [BassFly-uHAT](https://github.com/Darmur/bassfly-uhat) | `bassfly` | `snd-soc-tfa9879`, `snd-soc-inmp441` (microphones) | [options and controls](docs/bassfly-uhat.md) |
+| BassMantis-uHAT | `bassmantis` | `snd-soc-aw8898`, `snd-soc-inmp441` (microphones) | [options and controls](docs/bassmantis-uhat.md) |
 
 ## Build
 

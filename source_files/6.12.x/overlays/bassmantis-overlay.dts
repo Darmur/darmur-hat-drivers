@@ -1,0 +1,113 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Definitions for BassMantis-uHAT: two AW8898 amplifiers, two optional INMP441 microphones
+/dts-v1/;
+/plugin/;
+
+/ {
+	compatible = "brcm,bcm2835";
+
+	fragment@0 {
+		target = <&i2s_clk_producer>;
+		__overlay__ {
+			status = "okay";
+		};
+	};
+
+	fragment@1 {
+		target-path = "/";
+		__dormant__ {
+			bassmantis_mic: bassmantis-mic {
+				compatible = "tdk,inmp441";
+				tdk,no-88200;
+				#sound-dai-cells = <0>;
+			};
+		};
+	};
+
+	/* keep before the playback link */
+	fragment@2 {
+		target = <&sound>;
+		__dormant__ {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			simple-audio-card,dai-link@1 {
+				reg = <1>;
+				format = "i2s";
+				bitclock-master = <&bassmantis_cpu1>;
+				frame-master = <&bassmantis_cpu1>;
+
+				bassmantis_cpu1: cpu {
+					sound-dai = <&i2s_clk_producer>;
+					dai-tdm-slot-num = <2>;
+					dai-tdm-slot-width = <32>;
+				};
+
+				codec {
+					sound-dai = <&bassmantis_mic>;
+				};
+			};
+		};
+	};
+
+	fragment@3 {
+		target = <&i2c1>;
+		__overlay__ {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "okay";
+
+			bassmantis_amp: aw8898@34 {
+				compatible = "awinic,aw8898";
+				/* left, right */
+				reg = <0x34>, <0x35>;
+				/* 1: left, 2: right, 3: mono */
+				awinic,channel-select = <1>, <2>;
+				#sound-dai-cells = <0>;
+			};
+		};
+	};
+
+	fragment@4 {
+		target = <&sound>;
+		__overlay__ {
+			compatible = "simple-audio-card";
+			simple-audio-card,name = "BassMantis";
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "okay";
+
+			simple-audio-card,dai-link@0 {
+				reg = <0>;
+				format = "i2s";
+				bitclock-master = <&bassmantis_cpu0>;
+				frame-master = <&bassmantis_cpu0>;
+
+				bassmantis_cpu0: cpu {
+					sound-dai = <&i2s_clk_producer>;
+					dai-tdm-slot-num = <2>;
+					dai-tdm-slot-width = <32>;
+				};
+
+				codec {
+					sound-dai = <&bassmantis_amp>;
+				};
+			};
+		};
+	};
+
+	/* mono wins over swap */
+	fragment@5 {
+		target = <&bassmantis_amp>;
+		__dormant__ {
+			awinic,channel-select = <3>, <3>;
+		};
+	};
+
+	__overrides__ {
+		mono = <0>,"+5";
+		swap = <&bassmantis_amp>,"awinic,channel-select:0=2",
+		       <&bassmantis_amp>,"awinic,channel-select:4=1";
+		mic = <0>,"+1+2";
+	};
+};
