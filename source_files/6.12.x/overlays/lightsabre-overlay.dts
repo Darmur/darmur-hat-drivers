@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Definitions for LightSABRE DAC: ES9018K2M stereo DAC
+/dts-v1/;
+/plugin/;
+
+/ {
+	compatible = "brcm,bcm2835";
+
+	fragment@0 {
+		target = <&i2s_clk_producer>;
+		__overlay__ {
+			status = "okay";
+		};
+	};
+
+	fragment@1 {
+		target = <&i2c1>;
+		__overlay__ {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "okay";
+
+			lightsabre_dac: es9018k2m@48 {
+				compatible = "ess,es9018k2m";
+				reg = <0x48>;
+				#sound-dai-cells = <0>;
+
+				dac1 {
+					/* 0: stereo, 1: left, 2: right, 3: swapped */
+					ess,channel-select = <0>;
+					ess,gpio1-function = "mute";
+					ess,gpio2-function = "lock";
+				};
+			};
+		};
+	};
+
+	fragment@2 {
+		target = <&sound>;
+		__overlay__ {
+			compatible = "simple-audio-card";
+			simple-audio-card,name = "LightSABRE";
+			simple-audio-card,format = "i2s";
+			simple-audio-card,bitclock-master = <&lightsabre_cpu>;
+			simple-audio-card,frame-master = <&lightsabre_cpu>;
+			status = "okay";
+
+			lightsabre_cpu: simple-audio-card,cpu {
+				sound-dai = <&i2s_clk_producer>;
+				dai-tdm-slot-num = <2>;
+				dai-tdm-slot-width = <32>;
+			};
+
+			simple-audio-card,codec {
+				sound-dai = <&lightsabre_dac>;
+			};
+		};
+	};
+};
