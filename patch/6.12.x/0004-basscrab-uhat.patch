@@ -1,0 +1,1365 @@
+diff --git a/arch/arm/boot/dts/overlays/Makefile b/arch/arm/boot/dts/overlays/Makefile
+index 191aaff..88bee46 100644
+--- a/arch/arm/boot/dts/overlays/Makefile
++++ b/arch/arm/boot/dts/overlays/Makefile
+@@ -35,6 +35,7 @@ dtbo-$(CONFIG_ARCH_BCM2835) += \
+ 	audremap.dtbo \
+ 	audremap-pi5.dtbo \
+ 	balena-fin.dtbo \
++	basscrab.dtbo \
+ 	bassfly.dtbo \
+ 	bassmantis.dtbo \
+ 	bassowl.dtbo \
+diff --git a/arch/arm/boot/dts/overlays/basscrab-overlay.dts b/arch/arm/boot/dts/overlays/basscrab-overlay.dts
+new file mode 100644
+index 0000000..7b0c16a
+--- /dev/null
++++ b/arch/arm/boot/dts/overlays/basscrab-overlay.dts
+@@ -0,0 +1,57 @@
++// SPDX-License-Identifier: GPL-2.0-only
++// Definitions for BassCrab-uHAT: SGTL5000 codec with line-out and headphone output
++/dts-v1/;
++/plugin/;
++
++/ {
++	compatible = "brcm,bcm2835";
++
++	fragment@0 {
++		target = <&i2s_clk_consumer>;
++		__overlay__ {
++			status = "okay";
++		};
++	};
++
++	fragment@1 {
++		target = <&i2c1>;
++		__overlay__ {
++			#address-cells = <1>;
++			#size-cells = <0>;
++			status = "okay";
++
++			basscrab_codec: codec@a {
++				compatible = "fsl,basscrab";
++				reg = <0x0a>;
++				#sound-dai-cells = <0>;
++			};
++		};
++	};
++
++	fragment@2 {
++		target = <&sound>;
++		__overlay__ {
++			compatible = "simple-audio-card";
++			simple-audio-card,name = "BassCrab";
++			simple-audio-card,format = "i2s";
++			simple-audio-card,bitclock-master = <&basscrab_dai>;
++			simple-audio-card,frame-master = <&basscrab_dai>;
++			status = "okay";
++
++			simple-audio-card,cpu {
++				sound-dai = <&i2s_clk_consumer>;
++				dai-tdm-slot-num = <2>;
++				dai-tdm-slot-width = <32>;
++			};
++
++			basscrab_dai: simple-audio-card,codec {
++				sound-dai = <&basscrab_codec>;
++			};
++		};
++	};
++
++	__overrides__ {
++		line-in = <&basscrab_codec>,"fsl,line-in?";
++		mic-in = <&basscrab_codec>,"fsl,mic-in?";
++	};
++};
+diff --git a/arch/arm/configs/bcm2709_defconfig b/arch/arm/configs/bcm2709_defconfig
+index 260924f..05bfbe6 100644
+--- a/arch/arm/configs/bcm2709_defconfig
++++ b/arch/arm/configs/bcm2709_defconfig
+@@ -1095,6 +1095,7 @@ CONFIG_SND_SOC_ADAU1701=m
+ CONFIG_SND_SOC_ADAU7002=m
+ CONFIG_SND_SOC_AK4554=m
+ CONFIG_SND_SOC_AW8898=m
++CONFIG_SND_SOC_BASSCRAB=m
+ CONFIG_SND_SOC_CS4265=m
+ CONFIG_SND_SOC_ICS43432=m
+ CONFIG_SND_SOC_INMP441=m
+diff --git a/arch/arm/configs/bcm2711_defconfig b/arch/arm/configs/bcm2711_defconfig
+index 7b96b2d..0e753ba 100644
+--- a/arch/arm/configs/bcm2711_defconfig
++++ b/arch/arm/configs/bcm2711_defconfig
+@@ -1135,6 +1135,7 @@ CONFIG_SND_SOC_ADAU1701=m
+ CONFIG_SND_SOC_ADAU7002=m
+ CONFIG_SND_SOC_AK4554=m
+ CONFIG_SND_SOC_AW8898=m
++CONFIG_SND_SOC_BASSCRAB=m
+ CONFIG_SND_SOC_CS4265=m
+ CONFIG_SND_SOC_ICS43432=m
+ CONFIG_SND_SOC_INMP441=m
+diff --git a/arch/arm/configs/bcmrpi_defconfig b/arch/arm/configs/bcmrpi_defconfig
+index 94ac937..4cd5232 100644
+--- a/arch/arm/configs/bcmrpi_defconfig
++++ b/arch/arm/configs/bcmrpi_defconfig
+@@ -1087,6 +1087,7 @@ CONFIG_SND_SOC_ADAU1701=m
+ CONFIG_SND_SOC_ADAU7002=m
+ CONFIG_SND_SOC_AK4554=m
+ CONFIG_SND_SOC_AW8898=m
++CONFIG_SND_SOC_BASSCRAB=m
+ CONFIG_SND_SOC_CS4265=m
+ CONFIG_SND_SOC_ICS43432=m
+ CONFIG_SND_SOC_INMP441=m
+diff --git a/arch/arm64/configs/bcm2711_defconfig b/arch/arm64/configs/bcm2711_defconfig
+index e24a53d..dd157a4 100644
+--- a/arch/arm64/configs/bcm2711_defconfig
++++ b/arch/arm64/configs/bcm2711_defconfig
+@@ -1198,6 +1198,7 @@ CONFIG_SND_SOC_ADAU1701=m
+ CONFIG_SND_SOC_ADAU7002=m
+ CONFIG_SND_SOC_AK4554=m
+ CONFIG_SND_SOC_AW8898=m
++CONFIG_SND_SOC_BASSCRAB=m
+ CONFIG_SND_SOC_CS4265=m
+ CONFIG_SND_SOC_ICS43432=m
+ CONFIG_SND_SOC_INMP441=m
+diff --git a/sound/soc/codecs/Kconfig b/sound/soc/codecs/Kconfig
+index b0dfda6..5aceafd 100644
+--- a/sound/soc/codecs/Kconfig
++++ b/sound/soc/codecs/Kconfig
+@@ -719,6 +719,10 @@ config SND_SOC_AW88399
+ 	  digital Smart K audio amplifier and SKTune speaker
+ 	  protection algorithms.
+ 
++config SND_SOC_BASSCRAB
++	tristate "BassCrab-uHAT SGTL5000 codec"
++	depends on I2C
++
+ config SND_SOC_BD28623
+ 	tristate "ROHM BD28623 CODEC"
+ 	help
+diff --git a/sound/soc/codecs/Makefile b/sound/soc/codecs/Makefile
+index 77ab2ec..8633f74 100644
+--- a/sound/soc/codecs/Makefile
++++ b/sound/soc/codecs/Makefile
+@@ -55,6 +55,7 @@ snd-soc-aw88395-y := aw88395/aw88395.o \
+ snd-soc-aw88261-y := aw88261.o
+ snd-soc-aw88399-y := aw88399.o
+ snd-soc-aw8898-y := aw8898.o
++snd-soc-basscrab-y := basscrab.o
+ snd-soc-bd28623-y := bd28623.o
+ snd-soc-bt-sco-y := bt-sco.o
+ snd-soc-chv3-codec-y := chv3-codec.o
+@@ -466,6 +467,7 @@ obj-$(CONFIG_SND_SOC_AW88395)	+=snd-soc-aw88395.o
+ obj-$(CONFIG_SND_SOC_AW88261)	+=snd-soc-aw88261.o
+ obj-$(CONFIG_SND_SOC_AW88399)	+= snd-soc-aw88399.o
+ obj-$(CONFIG_SND_SOC_AW8898)	+= snd-soc-aw8898.o
++obj-$(CONFIG_SND_SOC_BASSCRAB)	+= snd-soc-basscrab.o
+ obj-$(CONFIG_SND_SOC_BD28623)	+= snd-soc-bd28623.o
+ obj-$(CONFIG_SND_SOC_BT_SCO)	+= snd-soc-bt-sco.o
+ obj-$(CONFIG_SND_SOC_CHV3_CODEC) += snd-soc-chv3-codec.o
+diff --git a/sound/soc/codecs/basscrab-eq.h b/sound/soc/codecs/basscrab-eq.h
+new file mode 100644
+index 0000000..16e2de8
+--- /dev/null
++++ b/sound/soc/codecs/basscrab-eq.h
+@@ -0,0 +1,467 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/* Bass, Treble: shelves; 125, 400, 1250, 4000, 12500 Hz: Q = 0.82 */
++
++#define BASSCRAB_EQ_BANDS	7
++#define BASSCRAB_EQ_0DB		12
++#define BASSCRAB_EQ_STEPS	19
++
++/* 0x8000 * 10^(-dB / 20) */
++static const u16 basscrab_pre_volume[] = {
++	0x8000, 0x7215, 0x65ad, 0x5a9e, 0x50c3, 0x47fb, 0x4027, 0x392d,
++	0x32f5, 0x2d6b, 0x287a, 0x2413, 0x2027, 0x1ca8, 0x198a, 0x16c3,
++	0x1449, 0x1215, 0x101d, 0x0e5d, 0x0ccd, 0x0b68, 0x0a2b, 0x0910,
++	0x0814, 0x0733, 0x066a, 0x05b8, 0x0519, 0x048b, 0x040c, 0x039c,
++	0x0337, 0x02de, 0x028e, 0x0247, 0x0207, 0x01cf, 0x019d, 0x0170,
++	0x0148, 0x0124, 0x0104,
++};
++
++/* b0, b1, b2, a1, a2: 2.18 format */
++static const u32 basscrab_eq[][BASSCRAB_EQ_BANDS][BASSCRAB_EQ_STEPS][5] = {
++	{ /* 44100 Hz */
++		{ /* Bass */
++			{ 0x3ceee, 0xc51f8, 0x00000, 0x37cfb, 0x00000 },
++			{ 0x3d1fe, 0xc5218, 0x00000, 0x37feb, 0x00000 },
++			{ 0x3d545, 0xc523a, 0x00000, 0x38310, 0x00000 },
++			{ 0x3d8c4, 0xc525d, 0x00000, 0x38669, 0x00000 },
++			{ 0x3dc76, 0xc5285, 0x00000, 0x389f6, 0x00000 },
++			{ 0x3e05e, 0xc52ad, 0x00000, 0x38db4, 0x00000 },
++			{ 0x3e477, 0xc52d6, 0x00000, 0x391a3, 0x00000 },
++			{ 0x3e8bc, 0xc5304, 0x00000, 0x395bb, 0x00000 },
++			{ 0x3ed2d, 0xc5330, 0x00000, 0x399fa, 0x00000 },
++			{ 0x3f1bd, 0xc5361, 0x00000, 0x39e5c, 0x00000 },
++			{ 0x3f66b, 0xc5392, 0x00000, 0x3a2d9, 0x00000 },
++			{ 0x3fb2f, 0xc53c5, 0x00000, 0x3a769, 0x00000 },
++			{ 0x40000, 0x00000, 0x00000, 0x00000, 0x00000 },
++			{ 0x404d9, 0xc5424, 0x00000, 0x3b0b1, 0x00000 },
++			{ 0x409ad, 0xc545a, 0x00000, 0x3b551, 0x00000 },
++			{ 0x40e75, 0xc548f, 0x00000, 0x3b9e9, 0x00000 },
++			{ 0x4132f, 0xc54bf, 0x00000, 0x3be6f, 0x00000 },
++			{ 0x417cf, 0xc54ef, 0x00000, 0x3c2dc, 0x00000 },
++			{ 0x41c4b, 0xc5520, 0x00000, 0x3c72b, 0x00000 },
++		},
++		{ /* Treble */
++			{ 0x169b0, 0xfc2f0, 0x00000, 0x2d360, 0x00000 },
++			{ 0x18cde, 0xfb7f8, 0x00000, 0x2bb2a, 0x00000 },
++			{ 0x1b2e1, 0xfab19, 0x00000, 0x2a206, 0x00000 },
++			{ 0x1dbe5, 0xf9c06, 0x00000, 0x28815, 0x00000 },
++			{ 0x2081c, 0xf8a6b, 0x00000, 0x26d79, 0x00000 },
++			{ 0x237bf, 0xf75ea, 0x00000, 0x25257, 0x00000 },
++			{ 0x26b0d, 0xf5e17, 0x00000, 0x236dc, 0x00000 },
++			{ 0x2a252, 0xf427e, 0x00000, 0x21b30, 0x00000 },
++			{ 0x2dde3, 0xf229b, 0x00000, 0x1ff82, 0x00000 },
++			{ 0x31e23, 0xefddd, 0x00000, 0x1e400, 0x00000 },
++			{ 0x3638a, 0xed3a5, 0x00000, 0x1c8d1, 0x00000 },
++			{ 0x3ae9e, 0xea33d, 0x00000, 0x1ae25, 0x00000 },
++			{ 0x40000, 0x00000, 0x00000, 0x00000, 0x00000 },
++			{ 0x45869, 0xe2cb7, 0x00000, 0x17ae0, 0x00000 },
++			{ 0x4b8ae, 0xde4cb, 0x00000, 0x16287, 0x00000 },
++			{ 0x521c7, 0xd930a, 0x00000, 0x14b2f, 0x00000 },
++			{ 0x594cd, 0xd3649, 0x00000, 0x134ea, 0x00000 },
++			{ 0x61303, 0xccd35, 0x00000, 0x11fc8, 0x00000 },
++			{ 0x69dd7, 0xc5656, 0x00000, 0x10bd3, 0x00000 },
++		},
++		{ /* 125 Hz */
++			{ 0x3efbf, 0x82bbe, 0x3e4d4, 0x7d443, 0xc2b6c },
++			{ 0x3f144, 0x8295c, 0x3e5b1, 0x7d6a5, 0xc290a },
++			{ 0x3f2ba, 0x82721, 0x3e677, 0x7d8df, 0xc26cf },
++			{ 0x3f42a, 0x824ff, 0x3e729, 0x7db01, 0xc24ad },
++			{ 0x3f591, 0x822fa, 0x3e7c7, 0x7dd05, 0xc22a9 },
++			{ 0x3f6f1, 0x82110, 0x3e851, 0x7deed, 0xc20c1 },
++			{ 0x3f848, 0x81f43, 0x3e8c7, 0x7e0bd, 0xc1ef1 },
++			{ 0x3f99b, 0x81d8d, 0x3e92a, 0x7e271, 0xc1d3d },
++			{ 0x3fae7, 0x81bf1, 0x3e97a, 0x7e410, 0xc1b9e },
++			{ 0x3fc2f, 0x81a6c, 0x3e9b7, 0x7e598, 0xc1a16 },
++			{ 0x3fd75, 0x818fb, 0x3e9e2, 0x7e70a, 0xc18a4 },
++			{ 0x3febc, 0x8179c, 0x3e9fa, 0x7e864, 0xc174a },
++			{ 0x40000, 0x00000, 0x00000, 0x00000, 0x00000 },
++			{ 0x40147, 0x81518, 0x3e9f3, 0x7eae3, 0xc14cb },
++			{ 0x4028c, 0x813f2, 0x3e9d4, 0x7ec0a, 0xc13a4 },
++			{ 0x403d3, 0x812dd, 0x3e9a2, 0x7ed21, 0xc128d },
++			{ 0x4051e, 0x811d7, 0x3e95d, 0x7ee28, 0xc1186 },
++			{ 0x4066e, 0x810df, 0x3e905, 0x7ef20, 0xc108e },
++			{ 0x407c4, 0x80ff4, 0x3e89a, 0x7f00b, 0xc0fa3 },
++		},
++		{ /* 400 Hz */
++			{ 0x3ce4f, 0x887d5, 0x3acf8, 0x7782a, 0xc84ba },
++			{ 0x3d2d8, 0x880e1, 0x3af66, 0x77f1d, 0xc7dc4 },
++			{ 0x3d745, 0x87a44, 0x3b199, 0x785ba, 0xc7724 },
++			{ 0x3db9a, 0x873f9, 0x3b391, 0x78c08, 0xc70d4 },
++			{ 0x3dfd9, 0x86e00, 0x3b54e, 0x791fc, 0xc6add },
++			{ 0x3e403, 0x86854, 0x3b6d2, 0x797ac, 0xc652b },
++			{ 0x3e81d, 0x862f1, 0x3b81d, 0x79d11, 0xc5fc4 },
++			{ 0x3ec2a, 0x85dd5, 0x3b92f, 0x7a228, 0xc5aaa },
++			{ 0x3f02c, 0x858fb, 0x3ba09, 0x7a702, 0xc55ce },
++			{ 0x3f424, 0x85462, 0x3baab, 0x7aba1, 0xc512e },
++			{ 0x3f818, 0x85006, 0x3bb15, 0x7affe, 0xc4ccf },
++			{ 0x3fc0c, 0x84be1, 0x3bb48, 0x7b420, 0xc48ab },
++			{ 0x40000, 0x00000, 0x00000, 0x00000, 0x00000 },
++			{ 0x403f9, 0x8443b, 0x3bb04, 0x7bbc2, 0xc4106 },
++			{ 0x407f4, 0x840ba, 0x3ba8c, 0x7bf4a, 0xc3d7c },
++			{ 0x40bfe, 0x83d62, 0x3b9db, 0x7c29f, 0xc3a26 },
++			{ 0x41014, 0x83a38, 0x3b8f0, 0x7c5c8, 0xc36fc },
++			{ 0x4143c, 0x83739, 0x3b7c9, 0x7c8c6, 0xc33fc },
++			{ 0x41875, 0x83465, 0x3b665, 0x7cb9c, 0xc3125 },
++		},
++		{ /* 1250 Hz */
++			{ 0x37809, 0x985cb, 0x31cd2, 0x67a38, 0xd6b22 },
++			{ 0x383aa, 0x9752e, 0x32213, 0x68ad1, 0xd5a44 },
++			{ 0x38f2c, 0x9652f, 0x326d1, 0x69ad4, 0xd4a00 },
++			{ 0x39a96, 0x955cd, 0x32b09, 0x6aa2f, 0xd3a65 },
++			{ 0x3a5e8, 0x94706, 0x32eba, 0x6b8fb, 0xd2b5d },
++			{ 0x3b12b, 0x938d6, 0x331e2, 0x6c728, 0xd1cf5 },
++			{ 0x3bc62, 0x92b3a, 0x3347f, 0x6d4c4, 0xd0f21 },
++			{ 0x3c792, 0x91e2f, 0x33690, 0x6e1d1, 0xd01de },
++			{ 0x3d2c2, 0x911b0, 0x33812, 0x6ee52, 0xcf52a },
++			{ 0x3ddf8, 0x905ba, 0x33903, 0x6fa49, 0xce902 },
++			{ 0x3e93b, 0x8fa48, 0x33961, 0x705ba, 0xcdd62 },
++			{ 0x3f491, 0x8ef58, 0x33928, 0x710a8, 0xcd247 },
++			{ 0x40000, 0x00000, 0x00000, 0x00000, 0x00000 },
++			{ 0x40b90, 0x8daeb, 0x336ea, 0x72515, 0xcbd86 },
++			{ 0x4174b, 0x8d164, 0x334dd, 0x72e98, 0xcb3dc },
++			{ 0x42330, 0x8c856, 0x3322c, 0x737ae, 0xcaaa0 },
++			{ 0x42f56, 0x8bfab, 0x32ed4, 0x74052, 0xca1d9 },
++			{ 0x43bb8, 0x8b76e, 0x32ad1, 0x74892, 0xc9977 },
++			{ 0x44868, 0x8af94, 0x3261c, 0x7506a, 0xc917e },
++		},
++		{ /* 4000 Hz */
++			{ 0x2d022, 0xbef03, 0x20444, 0x410fb, 0xf2b9c },
++			{ 0x2e6a3, 0xbd769, 0x209cb, 0x42895, 0xf0f94 },
++			{ 0x2fd8f, 0xbc022, 0x20e84, 0x43fe0, 0xef3eb },
++			{ 0x314ef, 0xba932, 0x21263, 0x456cd, 0xed8af },
++			{ 0x32cc5, 0xb92a4, 0x21557, 0x46d5b, 0xebde5 },
++			{ 0x34518, 0xb7c7d, 0x21753, 0x48384, 0xea394 },
++			{ 0x35df1, 0xb66c3, 0x21848, 0x4993d, 0xe89c7 },
++			{ 0x37757, 0xb517d, 0x21826, 0x4ae82, 0xe7084 },
++			{ 0x39153, 0xb3cb1, 0x216de, 0x4c34e, 0xe57d0 },
++			{ 0x3abef, 0xb2862, 0x21461, 0x4d79e, 0xe3fb0 },
++			{ 0x3c738, 0xb1495, 0x2109d, 0x4eb6a, 0xe282c },
++			{ 0x3e339, 0xb014c, 0x20b84, 0x4feb3, 0xe1144 },
++			{ 0x40000, 0x00000, 0x00000, 0x00000, 0x00000 },
++			{ 0x41d9d, 0xadc50, 0x1fd0b, 0x523af, 0xde559 },
++			{ 0x43c1d, 0xacaa6, 0x1f388, 0x5355b, 0xdd05a },
++			{ 0x45b96, 0xab984, 0x1e868, 0x5467c, 0xdbc02 },
++			{ 0x47c17, 0xaa8ef, 0x1db98, 0x55711, 0xda851 },
++			{ 0x49db5, 0xa98e9, 0x1cd03, 0x56718, 0xd9547 },
++			{ 0x4c088, 0xa896c, 0x1bc95, 0x57693, 0xd82e4 },
++		},
++		{ /* 12500 Hz */
++			{ 0x25f5f, 0x0c319, 0x147da, 0xf3ce6, 0x058c8 },
++			{ 0x27af3, 0x0c936, 0x14997, 0xf36ca, 0x03b76 },
++			{ 0x297a3, 0x0cf59, 0x14a51, 0xf30a7, 0x01e0c },
++			{ 0x2b57a, 0x0d57e, 0x149f1, 0xf2a82, 0x00095 },
++			{ 0x2d486, 0x0dba4, 0x1485c, 0xf245c, 0xfe31e },
++			{ 0x2f4d5, 0x0e1c7, 0x14578, 0xf1e39, 0xfc5b3 },
++			{ 0x31676, 0x0e7e5, 0x14129, 0xf181b, 0xfa861 },
++			{ 0x3397a, 0x0edfb, 0x13b52, 0xf1205, 0xf8b34 },
++			{ 0x35df3, 0x0f407, 0x133d6, 0xf0bf9, 0xf6e37 },
++			{ 0x383f4, 0x0fa06, 0x12a94, 0xf05fa, 0xf5178 },
++			{ 0x3ab93, 0x0fff7, 0x11f6f, 0xf0009, 0xf34fe },
++			{ 0x3d4e4, 0x105d6, 0x11243, 0xefa2a, 0xf18d9 },
++			{ 0x40000, 0x00000, 0x00000, 0x00000, 0x00000 },
++			{ 0x42d01, 0x11158, 0x0f14f, 0xeeea8, 0xee1b0 },
++			{ 0x45c04, 0x116f7, 0x0dd3f, 0xee909, 0xec6bd },
++			{ 0x48d24, 0x11c7d, 0x0c698, 0xee383, 0xeac44 },
++			{ 0x4c084, 0x121e8, 0x0ad31, 0xede18, 0xe924b },
++			{ 0x4f644, 0x12736, 0x090e3, 0xed8ca, 0xe78d9 },
++			{ 0x52e8a, 0x12c68, 0x07182, 0xed398, 0xe5ff4 },
++		},
++	},
++	{ /* 48000 Hz */
++		{ /* Bass */
++			{ 0x3d2b2, 0xc4bb1, 0x00000, 0x386fc, 0x00000 },
++			{ 0x3d584, 0xc4bcf, 0x00000, 0x389b9, 0x00000 },
++			{ 0x3d88c, 0xc4bec, 0x00000, 0x38ca4, 0x00000 },
++			{ 0x3dbc6, 0xc4c0b, 0x00000, 0x38fc0, 0x00000 },
++			{ 0x3df32, 0xc4c2c, 0x00000, 0x3930a, 0x00000 },
++			{ 0x3e2ce, 0xc4c4e, 0x00000, 0x39683, 0x00000 },
++			{ 0x3e696, 0xc4c73, 0x00000, 0x39a27, 0x00000 },
++			{ 0x3ea89, 0xc4c98, 0x00000, 0x39df3, 0x00000 },
++			{ 0x3eea0, 0xc4cbf, 0x00000, 0x3a1e4, 0x00000 },
++			{ 0x3f2da, 0xc4ce6, 0x00000, 0x3a5f1, 0x00000 },
++			{ 0x3f72a, 0xc4d10, 0x00000, 0x3aa1a, 0x00000 },
++			{ 0x3fb8e, 0xc4d39, 0x00000, 0x3ae57, 0x00000 },
++			{ 0x40000, 0x00000, 0x00000, 0x00000, 0x00000 },
++			{ 0x40477, 0xc4d8d, 0x00000, 0x3b6e8, 0x00000 },
++			{ 0x408eb, 0xc4db9, 0x00000, 0x3bb2f, 0x00000 },
++			{ 0x40d55, 0xc4de4, 0x00000, 0x3bf6d, 0x00000 },
++			{ 0x411ab, 0xc4e12, 0x00000, 0x3c39a, 0x00000 },
++			{ 0x415ee, 0xc4e38, 0x00000, 0x3c7b1, 0x00000 },
++			{ 0x41a0e, 0xc4e62, 0x00000, 0x3cbab, 0x00000 },
++		},
++		{ /* Treble */
++			{ 0x161b1, 0xfb5d7, 0x00000, 0x2e878, 0x00000 },
++			{ 0x184ae, 0xfa9a9, 0x00000, 0x2d1a9, 0x00000 },
++			{ 0x1aa95, 0xf9b7c, 0x00000, 0x2b9ef, 0x00000 },
++			{ 0x1d398, 0xf8b02, 0x00000, 0x2a166, 0x00000 },
++			{ 0x1ffee, 0xf77e5, 0x00000, 0x2882d, 0x00000 },
++			{ 0x22fd5, 0xf61c3, 0x00000, 0x26e68, 0x00000 },
++			{ 0x26393, 0xf482f, 0x00000, 0x2543e, 0x00000 },
++			{ 0x29b77, 0xf2ab1, 0x00000, 0x239d8, 0x00000 },
++			{ 0x2d7dd, 0xf08c2, 0x00000, 0x21f61, 0x00000 },
++			{ 0x31932, 0xee1cc, 0x00000, 0x20502, 0x00000 },
++			{ 0x35ff0, 0xeb528, 0x00000, 0x1eae8, 0x00000 },
++			{ 0x3aca7, 0xe821d, 0x00000, 0x1d13c, 0x00000 },
++			{ 0x40000, 0x00000, 0x00000, 0x00000, 0x00000 },
++			{ 0x45abb, 0xe058d, 0x00000, 0x19fb8, 0x00000 },
++			{ 0x4bdb8, 0xdba24, 0x00000, 0x18824, 0x00000 },
++			{ 0x529f7, 0xd648d, 0x00000, 0x1717c, 0x00000 },
++			{ 0x5a09f, 0xd038c, 0x00000, 0x15bd5, 0x00000 },
++			{ 0x622fd, 0xc95c3, 0x00000, 0x14740, 0x00000 },
++			{ 0x6b28f, 0xc19aa, 0x00000, 0x133c7, 0x00000 },
++		},
++		{ /* 125 Hz */
++			{ 0x3f107, 0x82840, 0x3e6fe, 0x7d7bf, 0xc27fc },
++			{ 0x3f26f, 0x8260c, 0x3e7ca, 0x7d9f2, 0xc25c9 },
++			{ 0x3f3cc, 0x823f8, 0x3e881, 0x7dc05, 0xc23b6 },
++			{ 0x3f51e, 0x82201, 0x3e926, 0x7de00, 0xc21bb },
++			{ 0x3f668, 0x82026, 0x3e9b7, 0x7dfdc, 0xc1fdf },
++			{ 0x3f7aa, 0x81e65, 0x3ea36, 0x7e19f, 0xc1e1c },
++			{ 0x3f8e7, 0x81cbb, 0x3eaa3, 0x7e348, 0xc1c73 },
++			{ 0x3fa20, 0x81b26, 0x3eaff, 0x7e4d8, 0xc1ae3 },
++			{ 0x3fb51, 0x819ab, 0x3eb49, 0x7e656, 0xc1965 },
++			{ 0x3fc80, 0x81844, 0x3eb81, 0x7e7bc, 0xc17ff },
++			{ 0x3fdad, 0x816ef, 0x3eba9, 0x7e90f, 0xc16ac },
++			{ 0x3fed4, 0x815b2, 0x3ebbf, 0x7ea53, 0xc1568 },
++			{ 0x40000, 0x00000, 0x00000, 0x00000, 0x00000 },
++			{ 0x4012c, 0x81360, 0x3ebba, 0x7ec9e, 0xc131c },
++			{ 0x40255, 0x81254, 0x3eb9d, 0x7edb0, 0xc120a },
++			{ 0x40384, 0x81153, 0x3eb6f, 0x7eeb0, 0xc110a },
++			{ 0x404b6, 0x81060, 0x3eb30, 0x7efa2, 0xc1018 },
++			{ 0x405ed, 0x80f79, 0x3eae0, 0x7f087, 0xc0f33 },
++			{ 0x40728, 0x80ea1, 0x3ea7d, 0x7f15f, 0xc0e5b },
++		},
++		{ /* 400 Hz */
++			{ 0x3d218, 0x87d3e, 0x3b34e, 0x782c1, 0xc7a9b },
++			{ 0x3d64d, 0x876c7, 0x3b592, 0x78937, 0xc7423 },
++			{ 0x3da67, 0x870a2, 0x3b79f, 0x78f5b, 0xc6dfd },
++			{ 0x3de68, 0x86ace, 0x3b974, 0x79531, 0xc6825 },
++			{ 0x3e255, 0x86543, 0x3bb14, 0x79aba, 0xc629a },
++			{ 0x3e62e, 0x86003, 0x3bc7d, 0x79ffb, 0xc5d57 },
++			{ 0x3e9f7, 0x85b07, 0x3bdb2, 0x7a4f9, 0xc5857 },
++			{ 0x3edb3, 0x8564c, 0x3beb2, 0x7a9b9, 0xc5396 },
++			{ 0x3f169, 0x851cb, 0x3bf7f, 0x7ae31, 0xc4f1c },
++			{ 0x3f513, 0x84d8a, 0x3c017, 0x7b275, 0xc4ad7 },
++			{ 0x3f8b8, 0x84982, 0x3c07c, 0x7b67e, 0xc46cc },
++			{ 0x3fc5a, 0x845b0, 0x3c0ad, 0x7ba54, 0xc42f5 },
++			{ 0x40000, 0x00000, 0x00000, 0x00000, 0x00000 },
++			{ 0x403a5, 0x83ea2, 0x3c073, 0x7c163, 0xc3be3 },
++			{ 0x40757, 0x83b5c, 0x3c008, 0x7c4a1, 0xc38a4 },
++			{ 0x40b0b, 0x8384a, 0x3bf67, 0x7c7b8, 0xc358c },
++			{ 0x40ed0, 0x8355d, 0x3be90, 0x7caa1, 0xc32a2 },
++			{ 0x412a2, 0x8329a, 0x3bd82, 0x7cd64, 0xc2fde },
++			{ 0x41686, 0x82ffc, 0x3bc3d, 0x7d002, 0xc2d3f },
++		},
++		{ /* 1250 Hz */
++			{ 0x3812b, 0x96994, 0x32c15, 0x69670, 0xd52bc },
++			{ 0x38c18, 0x959d4, 0x3311f, 0x6a62d, 0xd42c8 },
++			{ 0x396e5, 0x94aaf, 0x335ac, 0x6b54e, 0xd3372 },
++			{ 0x3a195, 0x93c23, 0x339ba, 0x6c3da, 0xd24b4 },
++			{ 0x3ac2b, 0x92e30, 0x33d47, 0x6d1d3, 0xd168b },
++			{ 0x3b6b1, 0x920cd, 0x34053, 0x6df31, 0xd08fe },
++			{ 0x3c127, 0x913f9, 0x342dd, 0x6ec08, 0xcfbfb },
++			{ 0x3cb96, 0x907b1, 0x344e1, 0x6f84c, 0xcef8c },
++			{ 0x3d5fe, 0x8fbf2, 0x34660, 0x70412, 0xce39e },
++			{ 0x3e06b, 0x8f0b6, 0x34756, 0x70f4d, 0xcd83c },
++			{ 0x3eae3, 0x8e5f7, 0x347c3, 0x71a06, 0xccd5d },
++			{ 0x3f567, 0x8dbb5, 0x347a4, 0x72449, 0xcc2f7 },
++			{ 0x40000, 0x00000, 0x00000, 0x00000, 0x00000 },
++			{ 0x40ab8, 0x8c894, 0x345b6, 0x73769, 0xcaf95 },
++			{ 0x41590, 0x8bfaf, 0x343e2, 0x74051, 0xca68e },
++			{ 0x42095, 0x8b734, 0x34176, 0x748cc, 0xc9df5 },
++			{ 0x42bcb, 0x8af21, 0x33e6f, 0x750e2, 0xc95c3 },
++			{ 0x43740, 0x8a76c, 0x33ac9, 0x75892, 0xc8df9 },
++			{ 0x442f6, 0x8a01a, 0x3367f, 0x75fe4, 0xc868d },
++		},
++		{ /* 4000 Hz */
++			{ 0x2ddfb, 0xbb137, 0x21b68, 0x44ec9, 0xf069d },
++			{ 0x2f3bc, 0xb9961, 0x2212d, 0x4669f, 0xeeb17 },
++			{ 0x309d8, 0xb81e9, 0x2262a, 0x47e18, 0xecffd },
++			{ 0x32054, 0xb6ad7, 0x22a52, 0x4952a, 0xeb559 },
++			{ 0x33735, 0xb5432, 0x22d97, 0x4abcf, 0xe9b33 },
++			{ 0x34e81, 0xb3dff, 0x22fed, 0x4c201, 0xe8192 },
++			{ 0x3663f, 0xb2846, 0x23145, 0x4d7b9, 0xe687d },
++			{ 0x37e76, 0xb1309, 0x23193, 0x4ecf7, 0xe4ff7 },
++			{ 0x3972f, 0xafe51, 0x230c7, 0x501b0, 0xe3809 },
++			{ 0x3b075, 0xaea1e, 0x22ed4, 0x515e2, 0xe20b7 },
++			{ 0x3ca52, 0xad674, 0x22bac, 0x5298b, 0xe0a03 },
++			{ 0x3e4d1, 0xac357, 0x2273f, 0x53ca9, 0xdf3f0 },
++			{ 0x40000, 0x00000, 0x00000, 0x00000, 0x00000 },
++			{ 0x41bed, 0xa9ec7, 0x21a5b, 0x56139, 0xdc9b8 },
++			{ 0x438a6, 0xa8d58, 0x211c3, 0x572a9, 0xdb596 },
++			{ 0x4563e, 0xa7c78, 0x207a7, 0x58388, 0xda21b },
++			{ 0x474c5, 0xa6c29, 0x1fbf5, 0x593d6, 0xd8f47 },
++			{ 0x4944d, 0xa5c6c, 0x1ee9a, 0x5a394, 0xd7d19 },
++			{ 0x4b4eb, 0xa4d3d, 0x1df84, 0x5b2c4, 0xd6b90 },
++		},
++		{ /* 12500 Hz */
++			{ 0x25b8c, 0x03c80, 0x14178, 0xfc381, 0x062fb },
++			{ 0x27745, 0x03e6a, 0x14305, 0xfc196, 0x045b6 },
++			{ 0x2941f, 0x04056, 0x1438d, 0xfbfaa, 0x02854 },
++			{ 0x2b228, 0x04243, 0x142f8, 0xfbdbd, 0x00ae0 },
++			{ 0x2d16d, 0x04430, 0x1412b, 0xfbbd0, 0xfed68 },
++			{ 0x2f1fe, 0x0461d, 0x13e0b, 0xfb9e3, 0xfcff7 },
++			{ 0x313e9, 0x04809, 0x1397c, 0xfb7f7, 0xfb29b },
++			{ 0x33741, 0x049f4, 0x13360, 0xfb60b, 0xf9560 },
++			{ 0x35c16, 0x04bd7, 0x12b9a, 0xfb42a, 0xf784f },
++			{ 0x3827e, 0x04dbc, 0x12208, 0xfb244, 0xf5b7a },
++			{ 0x3aa8e, 0x04f9a, 0x1168b, 0xfb066, 0xf3ee7 },
++			{ 0x3d45b, 0x05173, 0x10901, 0xfae8d, 0xf22a4 },
++			{ 0x40000, 0x00000, 0x00000, 0x00000, 0x00000 },
++			{ 0x42d96, 0x05514, 0x0e737, 0xfaaec, 0xeeb33 },
++			{ 0x45d3a, 0x056d9, 0x0d2ad, 0xfa927, 0xed019 },
++			{ 0x48f0a, 0x05897, 0x0bb82, 0xfa769, 0xeb574 },
++			{ 0x4c327, 0x05a49, 0x0a18c, 0xfa5b6, 0xe9b4e },
++			{ 0x4f9b3, 0x05bfa, 0x084a1, 0xfa406, 0xe81ac },
++			{ 0x532d5, 0x05d9f, 0x06496, 0xfa261, 0xe6895 },
++		},
++	},
++	{ /* 96000 Hz */
++		{ /* Bass */
++			{ 0x3e8aa, 0xc26fe, 0x00000, 0x3c1a6, 0x00000 },
++			{ 0x3ea1f, 0xc2709, 0x00000, 0x3c31b, 0x00000 },
++			{ 0x3ebb3, 0xc2710, 0x00000, 0x3c4a7, 0x00000 },
++			{ 0x3ed63, 0xc2715, 0x00000, 0x3c64b, 0x00000 },
++			{ 0x3ef29, 0xc271e, 0x00000, 0x3c807, 0x00000 },
++			{ 0x3f107, 0xc2726, 0x00000, 0x3c9dd, 0x00000 },
++			{ 0x3f2fa, 0xc2731, 0x00000, 0x3cbc7, 0x00000 },
++			{ 0x3f503, 0xc273b, 0x00000, 0x3cdc5, 0x00000 },
++			{ 0x3f71b, 0xc2747, 0x00000, 0x3cfd7, 0x00000 },
++			{ 0x3f946, 0xc2751, 0x00000, 0x3d1f6, 0x00000 },
++			{ 0x3fb7b, 0xc275b, 0x00000, 0x3d424, 0x00000 },
++			{ 0x3fdba, 0xc2766, 0x00000, 0x3d658, 0x00000 },
++			{ 0x40000, 0x00000, 0x00000, 0x00000, 0x00000 },
++			{ 0x40245, 0xc277e, 0x00000, 0x3dac8, 0x00000 },
++			{ 0x40486, 0xc278c, 0x00000, 0x3dcff, 0x00000 },
++			{ 0x406c6, 0xc2793, 0x00000, 0x3df31, 0x00000 },
++			{ 0x408f6, 0xc279f, 0x00000, 0x3e15a, 0x00000 },
++			{ 0x40b1b, 0xc27ab, 0x00000, 0x3e374, 0x00000 },
++			{ 0x40d30, 0xc27b5, 0x00000, 0x3e57f, 0x00000 },
++		},
++		{ /* Treble */
++			{ 0x13099, 0xf6568, 0x00000, 0x369ff, 0x00000 },
++			{ 0x1520c, 0xf512c, 0x00000, 0x35cc8, 0x00000 },
++			{ 0x176e9, 0xf3a39, 0x00000, 0x34ede, 0x00000 },
++			{ 0x19f83, 0xf2033, 0x00000, 0x3404a, 0x00000 },
++			{ 0x1cc33, 0xf02b2, 0x00000, 0x3311b, 0x00000 },
++			{ 0x1fd60, 0xee140, 0x00000, 0x32160, 0x00000 },
++			{ 0x2337b, 0xebb57, 0x00000, 0x3112e, 0x00000 },
++			{ 0x26f00, 0xe9065, 0x00000, 0x3009b, 0x00000 },
++			{ 0x2b07f, 0xe5fc3, 0x00000, 0x2efbe, 0x00000 },
++			{ 0x2f897, 0xe28b7, 0x00000, 0x2deb2, 0x00000 },
++			{ 0x347fd, 0xdea70, 0x00000, 0x2cd93, 0x00000 },
++			{ 0x39f7d, 0xda408, 0x00000, 0x2bc7b, 0x00000 },
++			{ 0x40000, 0x00000, 0x00000, 0x00000, 0x00000 },
++			{ 0x46a8e, 0xcfaa1, 0x00000, 0x29ad1, 0x00000 },
++			{ 0x4e053, 0xc953b, 0x00000, 0x28a72, 0x00000 },
++			{ 0x562a3, 0xc22dc, 0x00000, 0x27a81, 0x00000 },
++			{ 0x5f2fe, 0xba1f0, 0x00000, 0x26b12, 0x00000 },
++			{ 0x6931b, 0xb10ae, 0x00000, 0x25c37, 0x00000 },
++			{ 0x744e5, 0xa6d1b, 0x00000, 0x24e00, 0x00000 },
++		},
++		{ /* 125 Hz */
++			{ 0x3f873, 0x8143e, 0x3f360, 0x7ebc3, 0xc142c },
++			{ 0x3f929, 0x81320, 0x3f3c8, 0x7ece1, 0xc130e },
++			{ 0x3f9da, 0x81211, 0x3f426, 0x7edf0, 0xc11ff },
++			{ 0x3fa85, 0x81112, 0x3f47a, 0x7eeef, 0xc1100 },
++			{ 0x3fb2c, 0x81020, 0x3f4c5, 0x7efe1, 0xc100e },
++			{ 0x3fbcf, 0x80f3c, 0x3f506, 0x7f0c5, 0xc0f2a },
++			{ 0x3fc6f, 0x80e64, 0x3f53e, 0x7f19d, 0xc0e52 },
++			{ 0x3fd0c, 0x80d97, 0x3f56e, 0x7f269, 0xc0d86 },
++			{ 0x3fda6, 0x80cd7, 0x3f594, 0x7f32a, 0xc0cc5 },
++			{ 0x3fe3f, 0x80c21, 0x3f5b1, 0x7f3df, 0xc0c10 },
++			{ 0x3fed6, 0x80b75, 0x3f5c6, 0x7f48b, 0xc0b64 },
++			{ 0x3ff6c, 0x80ad3, 0x3f5d2, 0x7f52b, 0xc0ac4 },
++			{ 0x40000, 0x00000, 0x00000, 0x00000, 0x00000 },
++			{ 0x40098, 0x809a8, 0x3f5d1, 0x7f652, 0xc099d },
++			{ 0x4012c, 0x80922, 0x3f5c3, 0x7f6db, 0xc0914 },
++			{ 0x401c2, 0x808a2, 0x3f5ad, 0x7f75d, 0xc0892 },
++			{ 0x4025b, 0x80828, 0x3f58e, 0x7f7d7, 0xc0818 },
++			{ 0x402f6, 0x807b5, 0x3f566, 0x7f84a, 0xc07a5 },
++			{ 0x40394, 0x80748, 0x3f535, 0x7f8b7, 0xc0738 },
++		},
++		{ /* 400 Hz */
++			{ 0x3e856, 0x83fe3, 0x3d875, 0x7c01e, 0xc3f34 },
++			{ 0x3ea8b, 0x83c73, 0x3d9b0, 0x7c38d, 0xc3bc5 },
++			{ 0x3ecab, 0x83937, 0x3dacd, 0x7c6c9, 0xc3888 },
++			{ 0x3eec2, 0x83622, 0x3dbcb, 0x7c9de, 0xc3573 },
++			{ 0x3f0cb, 0x83337, 0x3dcad, 0x7cccc, 0xc3285 },
++			{ 0x3f2cb, 0x83072, 0x3dd72, 0x7cf8e, 0xc2fc3 },
++			{ 0x3f4bc, 0x82dd9, 0x3de1b, 0x7d226, 0xc2d2a },
++			{ 0x3f6a9, 0x82b5f, 0x3dea8, 0x7d4a0, 0xc2ab0 },
++			{ 0x3f88d, 0x82909, 0x3df1a, 0x7d6fb, 0xc2855 },
++			{ 0x3fa6e, 0x826d1, 0x3df71, 0x7d932, 0xc261e },
++			{ 0x3fc4c, 0x824b9, 0x3dfac, 0x7db44, 0xc240b },
++			{ 0x3fe24, 0x822c0, 0x3dfcd, 0x7dd44, 0xc220b },
++			{ 0x40000, 0x00000, 0x00000, 0x00000, 0x00000 },
++			{ 0x401dd, 0x81f16, 0x3dfbe, 0x7e0e6, 0xc1e69 },
++			{ 0x403ba, 0x81d69, 0x3df8e, 0x7e293, 0xc1cbc },
++			{ 0x40598, 0x81bd6, 0x3df43, 0x7e42b, 0xc1b24 },
++			{ 0x4077e, 0x81a57, 0x3dedc, 0x7e5aa, 0xc19a5 },
++			{ 0x4096e, 0x818ea, 0x3de5a, 0x7e717, 0xc1837 },
++			{ 0x40b64, 0x81793, 0x3ddbb, 0x7e86e, 0xc16e0 },
++		},
++		{ /* 1250 Hz */
++			{ 0x3baa8, 0x8bf70, 0x38c23, 0x74092, 0xcb933 },
++			{ 0x3c0e5, 0x8b600, 0x38f5e, 0x74a03, 0xcafba },
++			{ 0x3c702, 0x8acff, 0x3924a, 0x752ff, 0xca6b6 },
++			{ 0x3ccff, 0x8a46c, 0x394e7, 0x75b97, 0xc9e17 },
++			{ 0x3d2e2, 0x89c41, 0x39736, 0x763c3, 0xc95e4 },
++			{ 0x3d8b1, 0x89478, 0x39937, 0x76b85, 0xc8e1b },
++			{ 0x3de68, 0x88d14, 0x39aea, 0x772f0, 0xc86aa },
++			{ 0x3e412, 0x88609, 0x39c51, 0x779fb, 0xc7f99 },
++			{ 0x3e9b1, 0x87f57, 0x39d6a, 0x780aa, 0xc78e4 },
++			{ 0x3ef49, 0x878f8, 0x39e37, 0x78704, 0xc7284 },
++			{ 0x3f4db, 0x872ec, 0x39eb6, 0x78d10, 0xc6c73 },
++			{ 0x3fa6d, 0x86d2e, 0x39ee7, 0x792cd, 0xc66b1 },
++			{ 0x40000, 0x00000, 0x00000, 0x00000, 0x00000 },
++			{ 0x4059b, 0x86291, 0x39e5f, 0x79d73, 0xc5c02 },
++			{ 0x40b48, 0x85da3, 0x39da4, 0x7a25a, 0xc5717 },
++			{ 0x410fe, 0x858fe, 0x39c97, 0x7a705, 0xc5268 },
++			{ 0x416ce, 0x85491, 0x39b38, 0x7ab6f, 0xc4dfa },
++			{ 0x41cb3, 0x85062, 0x39985, 0x7afa1, 0xc49c5 },
++			{ 0x422bc, 0x84c65, 0x3977d, 0x7b398, 0xc45ca },
++		},
++		{ /* 4000 Hz */
++			{ 0x3485f, 0xa1f86, 0x2cd2d, 0x5e07c, 0xdea72 },
++			{ 0x3577c, 0xa0b18, 0x2d337, 0x5f4e6, 0xdd54f },
++			{ 0x36690, 0x9f74b, 0x2d8a3, 0x608b3, 0xdc0cf },
++			{ 0x3759f, 0x9e420, 0x2dd6c, 0x61be0, 0xdacf5 },
++			{ 0x384ae, 0x9d196, 0x2e18e, 0x62e6d, 0xd99c1 },
++			{ 0x393c4, 0x9bfac, 0x2e504, 0x64055, 0xd8737 },
++			{ 0x3a2e3, 0x9ae64, 0x2e7c9, 0x6519f, 0xd7551 },
++			{ 0x3b216, 0x99db8, 0x2e9d9, 0x66245, 0xd6414 },
++			{ 0x3c15e, 0x98dab, 0x2eb2f, 0x67253, 0xd5375 },
++			{ 0x3d0c4, 0x97e3a, 0x2ebc5, 0x681c6, 0xd4377 },
++			{ 0x3e051, 0x96f60, 0x2eb98, 0x690a1, 0xd3416 },
++			{ 0x3f00d, 0x9611d, 0x2eaa0, 0x69ee3, 0xd2553 },
++			{ 0x40000, 0x00000, 0x00000, 0x00000, 0x00000 },
++			{ 0x41033, 0x9464d, 0x2e63c, 0x6b9b4, 0xd0990 },
++			{ 0x420b2, 0x939b8, 0x2e2c4, 0x6c648, 0xcfc8a },
++			{ 0x43183, 0x92dae, 0x2de6a, 0x6d255, 0xcf010 },
++			{ 0x442b6, 0x92227, 0x2d926, 0x6dddc, 0xce421 },
++			{ 0x45457, 0x9171e, 0x2d2f1, 0x6e8e0, 0xcd8ba },
++			{ 0x4666c, 0x90c97, 0x2cbc2, 0x6f369, 0xccdd2 },
++		},
++		{ /* 12500 Hz */
++			{ 0x2975d, 0xd1a76, 0x1a568, 0x2e586, 0xfc33f },
++			{ 0x2b0a6, 0xd066d, 0x1a96e, 0x2f990, 0xfa5ef },
++			{ 0x2caac, 0xcf27e, 0x1ac90, 0x30d84, 0xf88c2 },
++			{ 0x2e579, 0xcdeb1, 0x1aebb, 0x32150, 0xf6bcb },
++			{ 0x30114, 0xccb0d, 0x1afdb, 0x334f3, 0xf4f11 },
++			{ 0x31d85, 0xcb79c, 0x1afdb, 0x34865, 0xf329f },
++			{ 0x33ad7, 0xca463, 0x1aea7, 0x35b9f, 0xf1680 },
++			{ 0x35916, 0xc916a, 0x1ac29, 0x36e97, 0xefac0 },
++			{ 0x3784e, 0xc7eb9, 0x1a84a, 0x38145, 0xedf6a },
++			{ 0x3988b, 0xc6c55, 0x1a2f6, 0x393a9, 0xec481 },
++			{ 0x3b9dc, 0xc5a42, 0x19c13, 0x3a5be, 0xeaa11 },
++			{ 0x3dc53, 0xc488a, 0x1938a, 0x3b775, 0xe9024 },
++			{ 0x40000, 0x00000, 0x00000, 0x00000, 0x00000 },
++			{ 0x424f7, 0xc2630, 0x17d24, 0x3d9d0, 0xe5de5 },
++			{ 0x44b4c, 0xc159b, 0x16f13, 0x3ea66, 0xe45a0 },
++			{ 0x47316, 0xc056c, 0x15ef5, 0x3fa95, 0xe2df4 },
++			{ 0x49c6e, 0xbf5a6, 0x14cae, 0x40a59, 0xe16e5 },
++			{ 0x4c76b, 0xbe651, 0x1381f, 0x419af, 0xe0076 },
++			{ 0x4f42b, 0xbd76a, 0x1212c, 0x42896, 0xdeaa9 },
++		},
++	},
++};
+diff --git a/sound/soc/codecs/basscrab.c b/sound/soc/codecs/basscrab.c
+new file mode 100644
+index 0000000..d43a70c
+--- /dev/null
++++ b/sound/soc/codecs/basscrab.c
+@@ -0,0 +1,728 @@
++// SPDX-License-Identifier: GPL-2.0-only
++// ASoC driver for BassCrab-uHAT: SGTL5000 codec with its own 12.288 MHz clock
++
++#include <linux/delay.h>
++#include <linux/i2c.h>
++#include <linux/module.h>
++#include <linux/property.h>
++#include <linux/unaligned.h>
++#include <sound/pcm_params.h>
++#include <sound/soc.h>
++#include <sound/tlv.h>
++
++#include "sgtl5000.h"
++#include "basscrab-eq.h"
++
++#define BASSCRAB_RATES		(SNDRV_PCM_RATE_44100 | SNDRV_PCM_RATE_48000 | \
++				 SNDRV_PCM_RATE_96000)
++#define BASSCRAB_FORMATS	(SNDRV_PCM_FMTBIT_S16_LE | \
++				 SNDRV_PCM_FMTBIT_S24_LE | \
++				 SNDRV_PCM_FMTBIT_S32_LE)
++
++#define VAG_RAMP_MS		500
++#define I2C_TRIES		3
++
++#define VOL_MAX			100
++#define VOL_SCALE		10	/* control units per step */
++#define VOL_DEFAULT		20	/* -40 dB */
++#define VOL_REG_0DB		0x3c
++#define VOL_REG_MUTE		0xfc
++
++#define NUM_REGS		(SGTL5000_DAP_AVC_CTRL / 2 + 1)
++#define COEF_LOAD		0x0100
++
++#define DAC_MUTE		(SGTL5000_DAC_MUTE_LEFT | SGTL5000_DAC_MUTE_RIGHT)
++#define ALL_MUTE		(SGTL5000_LINE_OUT_MUTE | SGTL5000_HP_MUTE | \
++				 SGTL5000_ADC_MUTE)
++#define ZERO_CROSS		(SGTL5000_HP_ZCD_EN | SGTL5000_ADC_ZCD_EN)
++#define PLL_44K			0x7599	/* 180.63 MHz from 12.288 MHz */
++#define PLL_96K			0x8000	/* 196.608 MHz */
++#define PLL_POWER		(SGTL5000_PLL_POWERUP | SGTL5000_VCOAMP_POWERUP)
++#define POWER_BASE		(SGTL5000_DAC_STEREO | SGTL5000_ADC_STEREO | \
++				 SGTL5000_REFTOP_POWERUP | PLL_POWER)
++#define POWER_OUTPUTS		(SGTL5000_VAG_POWERUP | SGTL5000_DAC_POWERUP | \
++				 SGTL5000_HP_POWERUP | \
++				 SGTL5000_CAPLESS_HP_POWERUP | \
++				 SGTL5000_LINE_OUT_POWERUP)
++
++/* sent in this order */
++static const struct {
++	u16 reg;
++	u16 val;
++} basscrab_regs[] = {
++	{ SGTL5000_CHIP_LINREG_CTRL, SGTL5000_VDDC_ASSN_OVRD |
++		SGTL5000_VDDC_MAN_ASSN_VDDIO << SGTL5000_VDDC_MAN_ASSN_SHIFT },
++	{ SGTL5000_CHIP_REF_CTRL, 0x01f1 },	/* 1.575 V, slow ramp */
++	{ SGTL5000_CHIP_LINE_OUT_CTRL, 0x0722 },	/* 1.65 V, 0.45 mA */
++	{ SGTL5000_CHIP_LINE_OUT_VOL, 0x0d0d },	/* 0.5 dB, clips above */
++	{ SGTL5000_CHIP_SHORT_CTRL, 0x6666 },	/* 175 mA, 350 mA */
++	{ SGTL5000_CHIP_I2S_CTRL, SGTL5000_I2S_MASTER |
++		SGTL5000_I2S_DLEN_24 << SGTL5000_I2S_DLEN_SHIFT },
++	{ SGTL5000_CHIP_SSS_CTRL,
++		SGTL5000_DAP_SEL_I2S_IN << SGTL5000_DAP_SEL_SHIFT |
++		SGTL5000_DAC_SEL_DAP << SGTL5000_DAC_SEL_SHIFT },
++	{ SGTL5000_CHIP_PAD_STRENGTH, 0x015f },
++	{ SGTL5000_CHIP_ANA_ADC_CTRL, 0 },
++	{ SGTL5000_CHIP_ANA_HP_CTRL, 0x1818 },	/* 0 dB */
++	{ SGTL5000_CHIP_MIC_CTRL, 0 },
++	{ SGTL5000_CHIP_ADCDAC_CTRL, SGTL5000_DAC_VOL_RAMP_EN | DAC_MUTE },
++	{ SGTL5000_CHIP_CLK_TOP_CTRL, 0 },
++	{ SGTL5000_CHIP_PLL_CTRL, PLL_96K },
++	{ SGTL5000_CHIP_ANA_POWER, POWER_BASE | POWER_OUTPUTS },
++	{ SGTL5000_CHIP_CLK_CTRL, SGTL5000_CHIP_CLK_CTRL_DEFAULT },
++	{ SGTL5000_CHIP_DIG_POWER, SGTL5000_DAC_EN | SGTL5000_DAP_POWERUP |
++		SGTL5000_I2S_IN_POWERUP },
++	{ SGTL5000_DAP_BASS_ENHANCE, 0x0040 },	/* off */
++	{ SGTL5000_DAP_SURROUND, 0x0040 },	/* off */
++	{ SGTL5000_DAP_AVC_CTRL, 0x5100 },	/* off */
++	{ SGTL5000_DAP_AUDIO_EQ, SGTL5000_DAP_SEL_PEQ },
++	{ SGTL5000_DAP_PEQ, BASSCRAB_EQ_BANDS },
++	{ SGTL5000_DAP_CTRL, SGTL5000_DAP_EN },
++	{ SGTL5000_DAP_MAIN_CHAN, 0x8000 },
++	{ SGTL5000_CHIP_DAC_VOL, VOL_REG_MUTE * 0x101 },
++	{ SGTL5000_CHIP_ANA_CTRL, ALL_MUTE | ZERO_CROSS },
++};
++
++struct basscrab_settings {
++	bool mute;
++	bool stream_mute;
++	u8 vol;
++	u8 rate;			/* index in basscrab_eq */
++	u8 gain[BASSCRAB_EQ_BANDS];
++	u16 regs[NUM_REGS];
++};
++
++struct basscrab_priv {
++	struct i2c_client *i2c;
++	struct basscrab_settings cur;	/* accepted by the chip */
++	bool line_in;
++	bool mic_in;
++};
++
++/* reads into val, or writes val when read is false */
++static int basscrab_transfer(struct i2c_client *i2c, u16 reg, u16 *val, bool read)
++{
++	u8 data[4];
++	struct i2c_msg msg[] = {
++		{ .addr = i2c->addr, .len = read ? 2 : 4, .buf = data },
++		{ .addr = i2c->addr, .flags = I2C_M_RD, .len = 2, .buf = data + 2 },
++	};
++	int num = read ? 2 : 1;
++	int i, ret;
++
++	for (i = 0; i < I2C_TRIES; i++) {
++		if (i)
++			usleep_range(1000, 2000);
++		put_unaligned_be16(reg, data);
++		if (!read)
++			put_unaligned_be16(*val, data + 2);
++		ret = i2c_transfer(i2c->adapter, msg, num);
++		if (ret >= 0)
++			ret = ret == num ? 0 : -EIO;
++		/* a stuck bus blocks for 1 s */
++		if (!ret || ret == -ETIMEDOUT)
++			break;
++	}
++
++	if (ret) {
++		dev_err_ratelimited(&i2c->dev,
++				    "codec %#x: %s register %#x failed: %pe\n",
++				    i2c->addr, read ? "read from" : "write to",
++				    reg, ERR_PTR(ret));
++		return ret;
++	}
++
++	if (i)
++		dev_warn_ratelimited(&i2c->dev,
++				     "codec %#x: %s register %#x needed %d tries\n",
++				     i2c->addr, read ? "read from" : "write to",
++				     reg, i + 1);
++	if (read)
++		*val = get_unaligned_be16(data + 2);
++
++	return 0;
++}
++
++static int basscrab_send(struct basscrab_priv *priv, u16 reg, u16 val)
++{
++	return basscrab_transfer(priv->i2c, reg, &val, false);
++}
++
++static int basscrab_send_filter(struct basscrab_priv *priv,
++				const struct basscrab_settings *set, int band)
++{
++	static const u16 msb[] = {
++		SGTL5000_DAP_COEF_WR_B0_MSB, SGTL5000_DAP_COEF_WR_B1_MSB,
++		SGTL5000_DAP_COEF_WR_B2_MSB, SGTL5000_DAP_COEF_WR_A1_MSB,
++		SGTL5000_DAP_COEF_WR_A2_MSB,
++	};
++	const u32 *coef = basscrab_eq[set->rate][band][set->gain[band]];
++	int i, ret;
++
++	for (i = 0; i < ARRAY_SIZE(msb); i++) {
++		ret = basscrab_send(priv, msb[i], coef[i] >> 4);
++		if (!ret)
++			ret = basscrab_send(priv, msb[i] + 2, coef[i] & 0xf);
++		if (ret)
++			return ret;
++	}
++
++	return basscrab_send(priv, SGTL5000_DAP_FLT_COEF_ACCESS, COEF_LOAD | band);
++}
++
++/* setting i: first the registers, then the filters */
++static bool basscrab_differs(const struct basscrab_settings *a,
++			     const struct basscrab_settings *b, int i)
++{
++	int band = i - ARRAY_SIZE(basscrab_regs);
++
++	if (band >= 0)
++		return a->rate != b->rate || a->gain[band] != b->gain[band];
++
++	return a->regs[basscrab_regs[i].reg / 2] != b->regs[basscrab_regs[i].reg / 2];
++}
++
++static int basscrab_send_setting(struct basscrab_priv *priv,
++				 const struct basscrab_settings *set, int i)
++{
++	int band = i - ARRAY_SIZE(basscrab_regs);
++
++	if (band >= 0)
++		return basscrab_send_filter(priv, set, band);
++
++	return basscrab_send(priv, basscrab_regs[i].reg,
++			     set->regs[basscrab_regs[i].reg / 2]);
++}
++
++/* boosts are taken off before the filters, the rest after them */
++static void basscrab_split_volume(struct basscrab_settings *new)
++{
++	int atten = VOL_MAX - new->vol;	/* 0.5 dB steps */
++	int boost = 0;
++	int i, val;
++
++	for (i = 0; i < BASSCRAB_EQ_BANDS; i++)
++		boost += max(new->gain[i] - BASSCRAB_EQ_0DB, 0);
++	boost = min(boost, atten / 2);
++
++	val = new->vol ? VOL_REG_0DB + atten - 2 * boost : VOL_REG_MUTE;
++	new->regs[SGTL5000_CHIP_DAC_VOL / 2] = val * 0x101;
++	new->regs[SGTL5000_DAP_MAIN_CHAN / 2] = basscrab_pre_volume[boost];
++}
++
++/* all or nothing; returns 1 if something changed */
++static int basscrab_apply(struct basscrab_priv *priv,
++			  struct basscrab_settings *new, bool send_all)
++{
++	struct basscrab_settings *cur = &priv->cur;
++	int i, ret;
++
++	new->regs[SGTL5000_CHIP_ADCDAC_CTRL / 2] = SGTL5000_DAC_VOL_RAMP_EN |
++		(new->mute || new->stream_mute ? DAC_MUTE : 0);
++	basscrab_split_volume(new);
++
++	for (i = 0; i < ARRAY_SIZE(basscrab_regs) + BASSCRAB_EQ_BANDS; i++) {
++		if (!send_all && !basscrab_differs(new, cur, i))
++			continue;
++		ret = basscrab_send_setting(priv, new, i);
++		if (ret)
++			goto undo;
++	}
++
++	ret = !!memcmp(cur, new, sizeof(*cur));
++	*cur = *new;
++	return ret;
++
++undo:
++	while (i--) {
++		if (basscrab_differs(new, cur, i) &&
++		    basscrab_send_setting(priv, cur, i) == -ETIMEDOUT)
++			break;
++	}
++
++	return ret;
++}
++
++/* called with io_mutex held */
++static int basscrab_write(struct snd_soc_component *component, unsigned int reg,
++			  unsigned int val)
++{
++	struct basscrab_priv *priv = snd_soc_component_get_drvdata(component);
++	struct basscrab_settings new = priv->cur;
++
++	new.regs[reg / 2] = val;
++	return min(basscrab_apply(priv, &new, false), 0);
++}
++
++static unsigned int basscrab_read(struct snd_soc_component *component,
++				  unsigned int reg)
++{
++	struct basscrab_priv *priv = snd_soc_component_get_drvdata(component);
++
++	return priv->cur.regs[reg / 2];
++}
++
++static int basscrab_switch_get(struct snd_kcontrol *kcontrol,
++			       struct snd_ctl_elem_value *ucontrol)
++{
++	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
++	struct basscrab_priv *priv = snd_soc_component_get_drvdata(component);
++
++	ucontrol->value.integer.value[0] = !priv->cur.mute;
++	return 0;
++}
++
++static int basscrab_switch_put(struct snd_kcontrol *kcontrol,
++			       struct snd_ctl_elem_value *ucontrol)
++{
++	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
++	struct basscrab_priv *priv = snd_soc_component_get_drvdata(component);
++	struct basscrab_settings new;
++	int ret;
++
++	mutex_lock(&component->io_mutex);
++	new = priv->cur;
++	new.mute = !ucontrol->value.integer.value[0];
++	ret = basscrab_apply(priv, &new, false);
++	mutex_unlock(&component->io_mutex);
++
++	return ret;
++}
++
++static int basscrab_volume_get(struct snd_kcontrol *kcontrol,
++			       struct snd_ctl_elem_value *ucontrol)
++{
++	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
++	struct basscrab_priv *priv = snd_soc_component_get_drvdata(component);
++
++	ucontrol->value.integer.value[0] = priv->cur.vol * VOL_SCALE;
++	return 0;
++}
++
++static int basscrab_volume_put(struct snd_kcontrol *kcontrol,
++			       struct snd_ctl_elem_value *ucontrol)
++{
++	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
++	struct basscrab_priv *priv = snd_soc_component_get_drvdata(component);
++	long vol = ucontrol->value.integer.value[0];
++	struct basscrab_settings new;
++	int ret;
++
++	if (vol < 0 || vol > VOL_MAX * VOL_SCALE)
++		return -EINVAL;
++
++	mutex_lock(&component->io_mutex);
++	new = priv->cur;
++	new.vol = DIV_ROUND_CLOSEST(vol, VOL_SCALE);
++	ret = basscrab_apply(priv, &new, false);
++	mutex_unlock(&component->io_mutex);
++
++	return ret;
++}
++
++static int basscrab_eq_get(struct snd_kcontrol *kcontrol,
++			   struct snd_ctl_elem_value *ucontrol)
++{
++	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
++	struct basscrab_priv *priv = snd_soc_component_get_drvdata(component);
++	struct soc_mixer_control *mc = (struct soc_mixer_control *)kcontrol->private_value;
++
++	ucontrol->value.integer.value[0] = priv->cur.gain[mc->reg];
++	return 0;
++}
++
++static int basscrab_eq_put(struct snd_kcontrol *kcontrol,
++			   struct snd_ctl_elem_value *ucontrol)
++{
++	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
++	struct basscrab_priv *priv = snd_soc_component_get_drvdata(component);
++	struct soc_mixer_control *mc = (struct soc_mixer_control *)kcontrol->private_value;
++	long gain = ucontrol->value.integer.value[0];
++	struct basscrab_settings new;
++	int ret;
++
++	if (gain < 0 || gain >= BASSCRAB_EQ_STEPS)
++		return -EINVAL;
++
++	mutex_lock(&component->io_mutex);
++	new = priv->cur;
++	new.gain[mc->reg] = gain;
++	ret = basscrab_apply(priv, &new, false);
++	mutex_unlock(&component->io_mutex);
++
++	return ret;
++}
++
++static const DECLARE_TLV_DB_SCALE(headphone_tlv, -2000, 50, 0);
++static const DECLARE_TLV_DB_SCALE(line_tlv, -850, 50, 0);
++static const DECLARE_TLV_DB_SCALE(eq_tlv, -BASSCRAB_EQ_0DB * 100, 100, 0);
++static const DECLARE_TLV_DB_SCALE(input_tlv, 0, 150, 0);
++static const DECLARE_TLV_DB_RANGE(mic_tlv,
++	0, 0, TLV_DB_SCALE_ITEM(0, 0, 0),
++	1, 3, TLV_DB_SCALE_ITEM(2000, 1000, 0)
++);
++
++enum { LEVEL_HEADPHONE, LEVEL_LINE, LEVEL_INPUT };
++
++/* left and right share one value, right is shifted */
++static const struct basscrab_level {
++	u16 reg;
++	u8 shift;
++	u8 mask;
++	u8 lowest;
++	s8 step;
++} basscrab_levels[] = {
++	[LEVEL_HEADPHONE] = { SGTL5000_CHIP_ANA_HP_CTRL, 8, 0x7f, 0x40, -1 },
++	[LEVEL_LINE] = { SGTL5000_CHIP_LINE_OUT_VOL, 8, 0x1f, 0x1f, -1 },
++	[LEVEL_INPUT] = { SGTL5000_CHIP_ANA_ADC_CTRL, 4, 0x0f, 0, 1 },
++};
++
++static int basscrab_level_get(struct snd_kcontrol *kcontrol,
++			      struct snd_ctl_elem_value *ucontrol)
++{
++	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
++	struct soc_mixer_control *mc = (void *)kcontrol->private_value;
++	const struct basscrab_level *level = &basscrab_levels[mc->reg];
++	int val = snd_soc_component_read(component, level->reg) & level->mask;
++
++	ucontrol->value.integer.value[0] = (val - level->lowest) / level->step;
++	return 0;
++}
++
++static int basscrab_level_put(struct snd_kcontrol *kcontrol,
++			      struct snd_ctl_elem_value *ucontrol)
++{
++	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
++	struct soc_mixer_control *mc = (void *)kcontrol->private_value;
++	const struct basscrab_level *level = &basscrab_levels[mc->reg];
++	long val = ucontrol->value.integer.value[0];
++	int both = 1 | 1 << level->shift;
++
++	if (val < 0 || val > mc->max)
++		return -EINVAL;
++
++	val = level->lowest + val * level->step;
++	return snd_soc_component_update_bits(component, level->reg,
++					     level->mask * both, val * both);
++}
++
++#define BASSCRAB_LEVEL(xname, xlevel, xmax, xtlv) \
++	SOC_SINGLE_EXT_TLV(xname, xlevel, 0, xmax, 0, \
++			   basscrab_level_get, basscrab_level_put, xtlv)
++
++#define BASSCRAB_EQ(xname, xband) \
++	SOC_SINGLE_EXT_TLV(xname, xband, 0, BASSCRAB_EQ_STEPS - 1, 0, \
++			   basscrab_eq_get, basscrab_eq_put, eq_tlv)
++
++static const struct snd_kcontrol_new basscrab_controls[] = {
++	SOC_SINGLE_EXT("Master Out Playback Volume", SND_SOC_NOPM, 0,
++		       VOL_MAX * VOL_SCALE, 0,
++		       basscrab_volume_get, basscrab_volume_put),
++	SOC_SINGLE_BOOL_EXT("Master Out Playback Switch", 0,
++			    basscrab_switch_get, basscrab_switch_put),
++	BASSCRAB_LEVEL("Headphone Level Playback Volume", LEVEL_HEADPHONE, 52,
++		       headphone_tlv),
++	SOC_SINGLE("Headphone Level Playback Switch", SGTL5000_CHIP_ANA_CTRL, 4, 1, 1),
++	BASSCRAB_LEVEL("Line Level Playback Volume", LEVEL_LINE, 29, line_tlv),
++	SOC_SINGLE("Line Level Playback Switch", SGTL5000_CHIP_ANA_CTRL, 8, 1, 1),
++	BASSCRAB_EQ("Bass Volume", 0),
++	BASSCRAB_EQ("Treble Volume", 1),
++	BASSCRAB_EQ("EQ1 125 Hz Playback Volume", 2),
++	BASSCRAB_EQ("EQ2 400 Hz Playback Volume", 3),
++	BASSCRAB_EQ("EQ3 1.25 kHz Playback Volume", 4),
++	BASSCRAB_EQ("EQ4 4 kHz Playback Volume", 5),
++	BASSCRAB_EQ("EQ5 12.5 kHz Playback Volume", 6),
++};
++
++static const char * const input_text[] = { "Mic In", "Line In" };
++static SOC_ENUM_SINGLE_DECL(input_enum, SGTL5000_CHIP_ANA_CTRL, 2, input_text);
++
++static const struct snd_kcontrol_new basscrab_input_controls[] = {
++	BASSCRAB_LEVEL("Input Level Capture Volume", LEVEL_INPUT, 15, input_tlv),
++	SOC_SINGLE("Input Level Capture Switch", SGTL5000_CHIP_ANA_CTRL, 0, 1, 1),
++	SOC_SINGLE("Input -6 dB Capture Switch", SGTL5000_CHIP_ANA_ADC_CTRL, 8, 1, 0),
++};
++
++static const char * const mic_supply_text[] = {
++	"1.25 V", "1.50 V", "1.75 V", "2.00 V", "2.25 V", "2.50 V", "2.75 V", "3.00 V",
++};
++
++static SOC_ENUM_SINGLE_DECL(mic_supply_enum, SGTL5000_CHIP_MIC_CTRL, 4, mic_supply_text);
++
++static const char * const mic_resistor_text[] = { "2 kOhm", "4 kOhm", "8 kOhm" };
++static const unsigned int mic_resistor_values[] = { 1, 2, 3 };
++static SOC_VALUE_ENUM_SINGLE_DECL(mic_resistor_enum, SGTL5000_CHIP_MIC_CTRL, 8, 3,
++				  mic_resistor_text, mic_resistor_values);
++
++static const struct snd_kcontrol_new basscrab_mic_controls[] = {
++	SOC_SINGLE_TLV("Mic Gain Capture Volume", SGTL5000_CHIP_MIC_CTRL,
++		       0, 3, 0, mic_tlv),
++	SOC_ENUM("Mic Supply", mic_supply_enum),
++	SOC_ENUM("Mic Resistor", mic_resistor_enum),
++};
++
++static const struct snd_kcontrol_new basscrab_source_control =
++	SOC_ENUM("Input Source", input_enum);
++
++static const struct snd_soc_dapm_widget basscrab_widgets[] = {
++	SND_SOC_DAPM_OUTPUT("Headphone"),
++	SND_SOC_DAPM_OUTPUT("Line Out"),
++	SND_SOC_DAPM_INPUT("Input"),
++};
++
++static const struct snd_soc_dapm_route basscrab_routes[] = {
++	{ "Headphone", NULL, "Playback" },
++	{ "Line Out", NULL, "Playback" },
++};
++
++static int basscrab_component_probe(struct snd_soc_component *component)
++{
++	struct basscrab_priv *priv = snd_soc_component_get_drvdata(component);
++	static const struct snd_soc_dapm_route route = { "Capture", NULL, "Input" };
++	int ret;
++
++	if (!priv->line_in && !priv->mic_in)
++		return 0;
++
++	ret = snd_soc_add_component_controls(component, basscrab_input_controls,
++					     ARRAY_SIZE(basscrab_input_controls));
++	if (!ret && priv->mic_in)
++		ret = snd_soc_add_component_controls(component, basscrab_mic_controls,
++						     ARRAY_SIZE(basscrab_mic_controls));
++	if (!ret && priv->mic_in && priv->line_in)
++		ret = snd_soc_add_component_controls(component,
++						     &basscrab_source_control, 1);
++	if (ret)
++		return ret;
++
++	return snd_soc_dapm_add_routes(snd_soc_component_get_dapm(component),
++				       &route, 1);
++}
++
++static const struct snd_soc_component_driver basscrab_component = {
++	.probe			= basscrab_component_probe,
++	.read			= basscrab_read,
++	.write			= basscrab_write,
++	.controls		= basscrab_controls,
++	.num_controls		= ARRAY_SIZE(basscrab_controls),
++	.dapm_widgets		= basscrab_widgets,
++	.num_dapm_widgets	= ARRAY_SIZE(basscrab_widgets),
++	.dapm_routes		= basscrab_routes,
++	.num_dapm_routes	= ARRAY_SIZE(basscrab_routes),
++	.idle_bias_on		= 1,
++	.use_pmdown_time	= 1,
++	.endianness		= 1,
++};
++
++static int basscrab_set_fmt(struct snd_soc_dai *dai, unsigned int fmt)
++{
++	if ((fmt & SND_SOC_DAIFMT_FORMAT_MASK) != SND_SOC_DAIFMT_I2S ||
++	    (fmt & SND_SOC_DAIFMT_INV_MASK) != SND_SOC_DAIFMT_NB_NF ||
++	    (fmt & SND_SOC_DAIFMT_CLOCK_PROVIDER_MASK) != SND_SOC_DAIFMT_CBP_CFP)
++		return -EINVAL;
++
++	return 0;
++}
++
++static int basscrab_hw_params(struct snd_pcm_substream *substream,
++			      struct snd_pcm_hw_params *params,
++			      struct snd_soc_dai *dai)
++{
++	struct snd_soc_component *component = dai->component;
++	struct basscrab_priv *priv = snd_soc_component_get_drvdata(component);
++	u16 clk, pll = PLL_96K;
++	struct basscrab_settings new;
++	int rate, ret;
++
++	switch (params_rate(params)) {
++	case 44100:
++		rate = 0;
++		clk = SGTL5000_SYS_FS_44_1k << SGTL5000_SYS_FS_SHIFT |
++		      SGTL5000_MCLK_FREQ_PLL;
++		pll = PLL_44K;
++		break;
++	case 48000:
++		rate = 1;
++		clk = SGTL5000_SYS_FS_48k << SGTL5000_SYS_FS_SHIFT |
++		      SGTL5000_MCLK_FREQ_256FS;
++		break;
++	case 96000:
++		rate = 2;
++		clk = SGTL5000_SYS_FS_96k << SGTL5000_SYS_FS_SHIFT |
++		      SGTL5000_MCLK_FREQ_PLL;
++		break;
++	default:
++		return -EINVAL;
++	}
++
++	mutex_lock(&component->io_mutex);
++	new = priv->cur;
++	new.rate = rate;
++	new.regs[SGTL5000_CHIP_PLL_CTRL / 2] = pll;
++	new.regs[SGTL5000_CHIP_CLK_CTRL / 2] = clk;
++	ret = basscrab_apply(priv, &new, true);
++	mutex_unlock(&component->io_mutex);
++
++	return min(ret, 0);
++}
++
++static int basscrab_mute_stream(struct snd_soc_dai *dai, int mute, int direction)
++{
++	struct snd_soc_component *component = dai->component;
++	struct basscrab_priv *priv = snd_soc_component_get_drvdata(component);
++	struct basscrab_settings new;
++	int ret;
++
++	mutex_lock(&component->io_mutex);
++	new = priv->cur;
++	new.stream_mute = mute;
++	ret = basscrab_apply(priv, &new, false);
++	mutex_unlock(&component->io_mutex);
++
++	return min(ret, 0);
++}
++
++static const struct snd_soc_dai_ops basscrab_dai_ops = {
++	.set_fmt	= basscrab_set_fmt,
++	.hw_params	= basscrab_hw_params,
++	.mute_stream	= basscrab_mute_stream,
++	.no_capture_mute = 1,
++};
++
++static const struct snd_soc_dai_driver basscrab_dai = {
++	.name = "basscrab-hifi",
++	.playback = {
++		.stream_name = "Playback",
++		.channels_min = 2,
++		.channels_max = 2,
++		.rates = BASSCRAB_RATES,
++		.formats = BASSCRAB_FORMATS,
++	},
++	.capture = {
++		.stream_name = "Capture",
++		.channels_min = 2,
++		.channels_max = 2,
++		.rates = BASSCRAB_RATES,
++		.formats = BASSCRAB_FORMATS,
++	},
++	.ops = &basscrab_dai_ops,
++	.symmetric_rate = 1,
++};
++
++static int basscrab_silence(struct basscrab_priv *priv)
++{
++	u16 power;
++	int ret;
++
++	ret = basscrab_transfer(priv->i2c, SGTL5000_CHIP_ANA_POWER, &power, true);
++	if (ret || !(power & SGTL5000_VAG_POWERUP))
++		return ret;
++
++	ret = basscrab_send(priv, SGTL5000_CHIP_ANA_CTRL, ALL_MUTE);
++	if (ret)
++		return ret;
++	ret = basscrab_send(priv, SGTL5000_CHIP_ANA_POWER,
++			    power & ~SGTL5000_VAG_POWERUP);
++	if (ret)
++		return ret;
++	msleep(VAG_RAMP_MS);
++
++	return 0;
++}
++
++static int basscrab_start(struct basscrab_priv *priv)
++{
++	struct basscrab_settings new = {
++		.stream_mute = true,
++		.vol = VOL_DEFAULT,
++		.rate = 1,
++	};
++	u16 ana = ZERO_CROSS;
++	int i, ret;
++
++	for (i = 0; i < ARRAY_SIZE(basscrab_regs); i++)
++		new.regs[basscrab_regs[i].reg / 2] = basscrab_regs[i].val;
++	memset(new.gain, BASSCRAB_EQ_0DB, sizeof(new.gain));
++
++	if (priv->mic_in)
++		new.regs[SGTL5000_CHIP_MIC_CTRL / 2] = 0x0172;	/* 2 kOhm, 3 V, 30 dB */
++	if (priv->line_in)
++		ana |= SGTL5000_ADC_SEL_LINE_IN << SGTL5000_ADC_SEL_SHIFT;
++	if (priv->line_in || priv->mic_in) {
++		new.regs[SGTL5000_CHIP_ANA_POWER / 2] |= SGTL5000_ADC_POWERUP;
++		new.regs[SGTL5000_CHIP_DIG_POWER / 2] |= SGTL5000_ADC_EN |
++							 SGTL5000_I2S_OUT_POWERUP;
++	} else {
++		ana |= SGTL5000_ADC_MUTE;
++	}
++	priv->cur = new;
++
++	ret = basscrab_silence(priv);
++	if (ret)
++		return ret;
++	ret = basscrab_apply(priv, &new, true);
++	if (ret < 0)
++		return ret;
++	msleep(VAG_RAMP_MS);
++
++	new.regs[SGTL5000_CHIP_ANA_CTRL / 2] = ana;
++	return min(basscrab_apply(priv, &new, false), 0);
++}
++
++static int basscrab_i2c_probe(struct i2c_client *i2c)
++{
++	struct snd_soc_dai_driver *dai;
++	struct basscrab_priv *priv;
++	u16 id;
++	int ret;
++
++	priv = devm_kzalloc(&i2c->dev, sizeof(*priv), GFP_KERNEL);
++	dai = devm_kmemdup(&i2c->dev, &basscrab_dai, sizeof(*dai), GFP_KERNEL);
++	if (!priv || !dai)
++		return -ENOMEM;
++
++	priv->i2c = i2c;
++	i2c_set_clientdata(i2c, priv);
++	priv->line_in = device_property_read_bool(&i2c->dev, "fsl,line-in");
++	priv->mic_in = device_property_read_bool(&i2c->dev, "fsl,mic-in");
++	if (!priv->line_in && !priv->mic_in)
++		memset(&dai->capture, 0, sizeof(dai->capture));
++
++	ret = basscrab_transfer(i2c, SGTL5000_CHIP_ID, &id, true);
++	if (ret)
++		return dev_err_probe(&i2c->dev, ret, "codec does not answer\n");
++	if (id >> SGTL5000_PARTID_SHIFT != SGTL5000_PARTID_PART_ID)
++		return dev_err_probe(&i2c->dev, -ENODEV, "wrong chip ID %#x\n", id);
++
++	ret = basscrab_start(priv);
++	if (ret)
++		return dev_err_probe(&i2c->dev, ret, "codec setup failed\n");
++
++	return devm_snd_soc_register_component(&i2c->dev, &basscrab_component,
++					       dai, 1);
++}
++
++static void basscrab_i2c_shutdown(struct i2c_client *i2c)
++{
++	basscrab_silence(i2c_get_clientdata(i2c));
++}
++
++static const struct of_device_id basscrab_of_match[] = {
++	{ .compatible = "fsl,basscrab" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, basscrab_of_match);
++
++static struct i2c_driver basscrab_i2c_driver = {
++	.driver = {
++		.name = "basscrab",
++		.of_match_table = basscrab_of_match,
++	},
++	.probe = basscrab_i2c_probe,
++	.shutdown = basscrab_i2c_shutdown,
++};
++
++module_i2c_driver(basscrab_i2c_driver);
++
++MODULE_DESCRIPTION("ASoC BassCrab-uHAT driver");
++MODULE_LICENSE("GPL");
