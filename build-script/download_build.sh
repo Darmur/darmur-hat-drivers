@@ -118,6 +118,11 @@ xz -f linux-${KERNEL_VERSION}-v7+/sound/soc/codecs/snd-soc-es9018k2m.ko
 xz -f linux-${KERNEL_VERSION}-v7l+/sound/soc/codecs/snd-soc-es9018k2m.ko
 xz -f linux-${KERNEL_VERSION}-v8+/sound/soc/codecs/snd-soc-es9018k2m.ko
 
+xz -f linux-${KERNEL_VERSION}+/sound/soc/codecs/snd-soc-es9039q2m.ko
+xz -f linux-${KERNEL_VERSION}-v7+/sound/soc/codecs/snd-soc-es9039q2m.ko
+xz -f linux-${KERNEL_VERSION}-v7l+/sound/soc/codecs/snd-soc-es9039q2m.ko
+xz -f linux-${KERNEL_VERSION}-v8+/sound/soc/codecs/snd-soc-es9039q2m.ko
+
 echo "!!!  Creating archive  !!!"
 rm -rf modules-rpi-${KERNEL_VERSION}-darmur-hat/
 
@@ -132,6 +137,7 @@ cp linux-${KERNEL_VERSION}+/arch/arm/boot/dts/overlays/bassmantis.dtbo modules-r
 cp linux-${KERNEL_VERSION}+/arch/arm/boot/dts/overlays/bassowl.dtbo modules-rpi-${KERNEL_VERSION}-darmur-hat/boot/overlays
 cp linux-${KERNEL_VERSION}+/arch/arm/boot/dts/overlays/basscrab.dtbo modules-rpi-${KERNEL_VERSION}-darmur-hat/boot/overlays
 cp linux-${KERNEL_VERSION}+/arch/arm/boot/dts/overlays/lightsabre.dtbo modules-rpi-${KERNEL_VERSION}-darmur-hat/boot/overlays
+cp linux-${KERNEL_VERSION}+/arch/arm/boot/dts/overlays/zerodac.dtbo modules-rpi-${KERNEL_VERSION}-darmur-hat/boot/overlays
 
 cp linux-${KERNEL_VERSION}+/sound/soc/codecs/snd-soc-tfa9879.ko* modules-rpi-${KERNEL_VERSION}-darmur-hat/lib/modules/${KERNEL_VERSION}+/kernel/sound/soc/codecs/
 cp linux-${KERNEL_VERSION}-v7+/sound/soc/codecs/snd-soc-tfa9879.ko* modules-rpi-${KERNEL_VERSION}-darmur-hat/lib/modules/${KERNEL_VERSION}-v7+/kernel/sound/soc/codecs/
@@ -162,6 +168,11 @@ cp linux-${KERNEL_VERSION}+/sound/soc/codecs/snd-soc-es9018k2m.ko* modules-rpi-$
 cp linux-${KERNEL_VERSION}-v7+/sound/soc/codecs/snd-soc-es9018k2m.ko* modules-rpi-${KERNEL_VERSION}-darmur-hat/lib/modules/${KERNEL_VERSION}-v7+/kernel/sound/soc/codecs/
 cp linux-${KERNEL_VERSION}-v7l+/sound/soc/codecs/snd-soc-es9018k2m.ko* modules-rpi-${KERNEL_VERSION}-darmur-hat/lib/modules/${KERNEL_VERSION}-v7l+/kernel/sound/soc/codecs/
 cp linux-${KERNEL_VERSION}-v8+/sound/soc/codecs/snd-soc-es9018k2m.ko* modules-rpi-${KERNEL_VERSION}-darmur-hat/lib/modules/${KERNEL_VERSION}-v8+/kernel/sound/soc/codecs/
+
+cp linux-${KERNEL_VERSION}+/sound/soc/codecs/snd-soc-es9039q2m.ko* modules-rpi-${KERNEL_VERSION}-darmur-hat/lib/modules/${KERNEL_VERSION}+/kernel/sound/soc/codecs/
+cp linux-${KERNEL_VERSION}-v7+/sound/soc/codecs/snd-soc-es9039q2m.ko* modules-rpi-${KERNEL_VERSION}-darmur-hat/lib/modules/${KERNEL_VERSION}-v7+/kernel/sound/soc/codecs/
+cp linux-${KERNEL_VERSION}-v7l+/sound/soc/codecs/snd-soc-es9039q2m.ko* modules-rpi-${KERNEL_VERSION}-darmur-hat/lib/modules/${KERNEL_VERSION}-v7l+/kernel/sound/soc/codecs/
+cp linux-${KERNEL_VERSION}-v8+/sound/soc/codecs/snd-soc-es9039q2m.ko* modules-rpi-${KERNEL_VERSION}-darmur-hat/lib/modules/${KERNEL_VERSION}-v8+/kernel/sound/soc/codecs/
 
 tar -czvf modules-rpi-${KERNEL_VERSION}-darmur-hat.tar.gz modules-rpi-${KERNEL_VERSION}-darmur-hat/ --owner=0 --group=0
 md5sum modules-rpi-${KERNEL_VERSION}-darmur-hat.tar.gz > modules-rpi-${KERNEL_VERSION}-darmur-hat.md5sum.txt

@@ -9,6 +9,7 @@ Kernel modules and device tree overlays for my Raspberry Pi HATs, packaged for t
 | [BassOwl-HAT](https://github.com/Darmur/bassowl-hat) | `bassowl` | `snd-soc-tas5825m` | [options and controls](docs/bassowl-hat.md) |
 | [BassCrab-uHAT](https://github.com/Darmur/basscrab-uhat) | `basscrab` | `snd-soc-basscrab` | [options and controls](docs/basscrab-uhat.md) |
 | [LightSABRE DAC](https://github.com/Darmur/lightsabre-dac) | `lightsabre` | `snd-soc-es9018k2m` | [options and controls](docs/lightsabre-dac.md) |
+| ZeroDAC | `zerodac` | `snd-soc-es9039q2m` | [options and controls](docs/zerodac.md) |
 
 ## Build
 
